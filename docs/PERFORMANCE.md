@@ -1,107 +1,47 @@
 # Performance
 
-The two performance goals are: ship the smallest JavaScript bundle that still renders the route, and never re-fetch data the user already has.
+How we measure and tune EnternFlix load time, bundle size, and playback.
 
-## Rendering Strategy
+## Measure
 
-| Surface                    | Type                        | Why                                               |
-| -------------------------- | --------------------------- | ------------------------------------------------- |
-| `src/app/layout.tsx`       | Server                      | Boots providers; no interactivity at this level   |
-| `src/app/page.tsx`         | Server                      | Issues 308 redirect to `/browse`; zero JS shipped |
-| `src/app/(pages)/browse/*` | Server                      | Static composition + client carousels inside      |
-| `src/app/(pages)/watch`    | Server (with client island) | Metadata + JSON-LD on server, player on client    |
-| Carousels, dialogs, player | Client (`"use client"`)     | DOM measurement, refs, event handlers             |
-
-Default to server components. Add `"use client"` only when you need refs, state, effects, or browser APIs.
-
-## Code Splitting
-
-- Route-level splitting is automatic via the App Router.
-- Heavy client islands are isolated in their own files so server pages stay light.
-- The repo does **not** use `next/dynamic` for app code (see `src/utils/dynamicImports.tsx` history note). Reach for it only if a component is rarely visited and pulls in a heavy third-party dep (e.g. an analytics dashboard).
-
-## Bundle Analysis
+### Bundle analysis
 
 ```bash
-ANALYZE=true npm run build
+npm run analyze
+# or: npm run perf:analyze
 ```
 
-Opens the `@next/bundle-analyzer` report. Watch for:
+Runs `next build --webpack` with `@next/bundle-analyzer` (Turbopack builds skip the report). Confirm `hls.js` is only in **async** chunks (`HLSVideoPlayer`, HLS preview), not the main `/browse` bundle.
 
-- Duplicate copies of `react`, `axios`, `hls.js`.
-- Accidental client-side imports of server-only modules.
-- Large icon imports — prefer per-icon imports from `lucide-react`.
+### Lighthouse (mobile)
 
-## Images
+1. Run production build locally: `npm run build && npm run start`
+2. Chrome DevTools → **Lighthouse** → Mobile → **Performance**
+3. Test:
+   - `/browse` (list view, hero banner)
+   - `/watch?id=…&type=scene` (playback)
 
-`RemoteImage` (`src/components/UI/RemoteImage.tsx`) wraps `next/image` and:
+Record **LCP**, **TBT**, and **JS bytes**. Compare before/after changes on the same machine.
 
-- Forces `width` / `height` to prevent CLS.
-- Defaults to `loading="lazy"`. Pass `priority` for above-the-fold banners only.
-- Uses configured remote patterns (see [CONFIGURATION.md](CONFIGURATION.md)).
+### Runtime
 
-`next.config.js → images`:
+- **Network**: disable cache, throttle “Fast 3G” for subjective checks.
+- **React Query**: second browse rows load client-side after SSR (banner + first discover row only).
 
-- `formats: ["image/avif", "image/webp"]` — modern formats first.
-- `deviceSizes` and `imageSizes` tuned for the app's breakpoints.
+## Implemented patterns
 
-## Fonts
+| Area | Approach |
+|------|----------|
+| Previews (banner, cards, dialog) | `PreviewVideo` → progressive MP4 without `hls.js`; HLS loads `hls.js` via dynamic `import()` |
+| Hero banner | Backdrop first; preview URL after `requestIdleCallback` / timeout (`useDeferredPreviewStart`) |
+| Watch | `WatchPageContent` + `HLSVideoPlayer` loaded via `next/dynamic` only on `/watch` |
+| Card hover | `useCardPreviewHover` — preview URL/video mount only while the card is hovered (md+) |
+| Navigation | `AppLink` sets `prefetch={false}` on heavy routes (`routing.ts`) |
+| Images | `IMAGE_QUALITY` constants; `next/image` `minimumCacheTTL` 24h for CDN art |
+| SSR | `prefetchContentPage` — banner + **one** recent discover row; latest row on client |
 
-System fonts via Tailwind defaults. No webfont request. If a brand font is added, use `next/font` so it is self-hosted and preloaded.
+## Tuning
 
-## Data Fetching
-
-| Pattern                                  | Where                                     |
-| ---------------------------------------- | ----------------------------------------- |
-| Server: `React.cache(fetchTitleData)`    | `generateMetadata` + page share one fetch |
-| Client: TanStack Query, `staleTime: 15m` | All hooks under `src/hooks/api/`          |
-| Infinite scroll: cursor-based            | `useSearch`, `useInfiniteDiscover`        |
-
-Rules:
-
-- Detail data (`useTitle`, `usePerson`, `usePlayback`) uses 5m / 10m stale/gc + `retry: 2`.
-- `refetchOnWindowFocus: false` because the catalog rarely changes.
-- Never call services in `useEffect`; use the corresponding hook.
-
-## Network
-
-`src/lib/api/customAxios.ts`:
-
-- One shared instance per origin.
-- 10 s default timeout, configurable via `NEXT_PUBLIC_HTTP_TIMEOUT_MS`.
-- Retries handled by React Query, not axios.
-
-## Production Compiler
-
-`next.config.js → compiler.removeConsole` strips `console.*` (except `console.error`) in production builds. Avoid relying on `console.log` for runtime telemetry.
-
-## Caching Headers
-
-Static assets under `/_next/static/*` are cache-immutable by Next defaults. The standalone server emits standard headers; if fronted by a CDN, configure long-cache for `/_next/static/` and `/img/`.
-
-## HLS Playback
-
-`hls.js` is loaded only on the watch page. It is large; do not import from a server component. The player hooks under `src/hooks/video/` keep its lifecycle within the client island.
-
-## Runtime Hot Paths
-
-- `useResponsiveItemCount` recomputes on `resize`; its result is memoized to prevent carousel re-renders.
-- Carousels use CSS scroll snapping — no JS animation loops in the hot path.
-- Banner autoplay pauses via the `VideoContext` ref-count when any dialog opens, freeing the main thread.
-
-## Common Pitfalls
-
-| Pitfall                                       | Fix                                                             |
-| --------------------------------------------- | --------------------------------------------------------------- |
-| Import of `axios` from a server component     | Import a service instead; do not bundle axios into RSC payloads |
-| `"use client"` on a layout                    | Push it down to the leaf that actually needs interactivity      |
-| `useState` mirroring a query result           | Read from the query directly                                    |
-| Loading large images without `width`/`height` | Always go through `RemoteImage`                                 |
-| Re-implementing pagination                    | Use `useInfiniteQuery` patterns already in `src/hooks/api/`     |
-
-## Measuring
-
-- Local: Lighthouse against `npm run build && npm start`. Use a clean profile.
-- CI: not wired. Recommended additions:
-  - Lighthouse CI on PRs against the deployed preview.
-  - Bundle size budget check (`size-limit`).
+- Media URLs use **`NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL`** directly (not `/cdn/*` unless you opt in).
+- `NEXT_PUBLIC_PROXY_CDN_MEDIA=true` — only if you intentionally want the Next `/cdn` rewrite.
+- Poster `sizes` on cards — keep aligned with CSS (~150–200px row cards) to avoid oversized transforms.

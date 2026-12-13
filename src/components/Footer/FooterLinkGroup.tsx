@@ -1,4 +1,4 @@
-import Link from "next/link";
+import AppLink from "@/components/UI/AppLink";
 import { FooterLinkGroupProps } from "@/types/components";
 
 export default function FooterLinkGroup({
@@ -21,12 +21,12 @@ export default function FooterLinkGroup({
                 {link.label}
               </a>
             ) : (
-              <Link
+              <AppLink
                 href={link.href}
                 className="hover:text-white transition text-xs sm:text-sm"
               >
                 {link.label}
-              </Link>
+              </AppLink>
             )}
           </li>
         ))}

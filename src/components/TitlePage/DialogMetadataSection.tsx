@@ -8,7 +8,12 @@ interface DialogMetadataSectionProps {
   moodTags: Tag[];
   isTV: boolean;
   tagline?: string;
-  onExploreClick?: (query: string, title: string, isCast: boolean) => void;
+  onExploreClick?: (
+    query: string,
+    title: string,
+    isCast?: boolean,
+    taxonomyType?: "genres" | "tags" | "categories" | "specialties",
+  ) => void;
   onScrollToAbout: () => void;
 }
 
@@ -23,7 +28,7 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
 }) => {
   return (
     <div className="space-y-3">
-      {/* Tagline - First, before cast */}
+      {}
       {tagline && (
         <div className="pb-1">
           <p className="text-white/70 text-xs sm:text-sm italic leading-relaxed">
@@ -32,7 +37,7 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
         </div>
       )}
 
-      {/* Cast */}
+      {}
       {casts.length > 0 && (
         <div className="text-xs sm:text-sm">
           <span className="text-gray-400">Cast: </span>
@@ -65,7 +70,7 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
         </div>
       )}
 
-      {/* Genres */}
+      {}
       {genres.length > 0 && (
         <div className="text-xs sm:text-sm">
           <span className="text-gray-400">Genres: </span>
@@ -76,8 +81,9 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
                   onClick={() =>
                     onExploreClick?.(
                       genre.id.toString(),
-                      `${genre.name}`,
+                      genre.name,
                       false,
+                      "genres",
                     )
                   }
                   className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
@@ -102,18 +108,23 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
         </div>
       )}
 
-      {/* This Movie/Show Is (Mood Tags) */}
+      {}
       {moodTags.length > 0 && (
         <div className="text-xs sm:text-sm">
           <span className="text-gray-400">
-            This {isTV ? "Show" : "Movie"} Is:{" "}
+            This {isTV ? "Show" : "Movie"} Is{" "}
           </span>
           <span className="text-white/80">
             {moodTags.map((tag, index) => (
               <span key={tag.id}>
                 <button
                   onClick={() =>
-                    onExploreClick?.(tag.id.toString(), tag.name, false)
+                    onExploreClick?.(
+                      tag.id.toString(),
+                      tag.name,
+                      false,
+                      "tags",
+                    )
                   }
                   className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
                 >

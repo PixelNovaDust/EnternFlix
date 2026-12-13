@@ -17,7 +17,6 @@ export default function DialogRenderer({
   onMovieClick,
   onInfoDialogOpen,
   onOpenCastDialog,
-  onOpenDiscoverDialog,
 }: DialogRendererProps) {
   return (
     <>
@@ -31,8 +30,6 @@ export default function DialogRenderer({
           castId,
           backdropUrl,
           titleId,
-          attributeId,
-          attributeName,
           zIndex,
           discoverType,
           discoverContent,
@@ -66,15 +63,14 @@ export default function DialogRenderer({
                 isOpen={isOpen}
                 castId={castId || ""}
                 castName={castName || title}
-                onClose={isTopDialog ? onClose : () => {}}
+                onClose={
+                  isTopDialog
+                    ? hasBackNavigation
+                      ? onBack
+                      : onClose
+                    : () => {}
+                }
                 onBack={isTopDialog && hasBackNavigation ? onBack : undefined}
-                onMovieClick={(movieId) => {
-                  if (onInfoDialogOpen) {
-                    onInfoDialogOpen(movieId);
-                  } else if (onMovieClick) {
-                    onMovieClick(movieId);
-                  }
-                }}
                 backdropUrl={backdropUrl}
                 zIndex={(zIndex || 10000) + index}
               />
@@ -86,12 +82,18 @@ export default function DialogRenderer({
                 <TitleDialog
                   isOpen={isOpen}
                   titleId={titleId || ""}
-                  onClose={isTopDialog ? onClose : () => {}}
+                  onClose={
+                    isTopDialog
+                      ? hasBackNavigation
+                        ? onBack
+                        : onClose
+                      : () => {}
+                  }
+                  onBack={isTopDialog && hasBackNavigation ? onBack : undefined}
                   onMovieChange={(id) => {
                     onInfoDialogOpen?.(id);
                   }}
                   onOpenCastDialog={onOpenCastDialog}
-                  onOpenDiscoverDialog={onOpenDiscoverDialog}
                 />
               </Suspense>
             );

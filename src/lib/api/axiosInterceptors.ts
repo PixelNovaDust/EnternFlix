@@ -2,18 +2,15 @@ import { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from "axios";
 import { logger } from "@/lib/logger/logger";
 import { HTTP } from "@/constants/common";
 
-// Extend axios config so callers can opt out of network-error console logging
-// for exploratory / fallback requests.
 declare module "axios" {
   interface AxiosRequestConfig {
     _suppressNetworkErrorLog?: boolean;
   }
 }
 
-/** Extend config metadata so we can attach a request start timestamp. */
 interface TimedAxiosRequestConfig extends InternalAxiosRequestConfig {
   _startMs?: number;
-  /** Set to true on exploratory/fallback requests to suppress network-error console noise. */
+
   _suppressNetworkErrorLog?: boolean;
 }
 
@@ -24,7 +21,9 @@ export function configureRequestInterceptor(instance: AxiosInstance): void {
       return config;
     },
     (error: AxiosError) => {
-      logger.error("[axios] request error", error.message);
+      logger.error(
+        "[axios] The request could not be completed. Please try again.",
+      );
       return Promise.reject(error);
     },
   );
@@ -51,15 +50,10 @@ export function configureResponseInterceptor(
     },
     (error: AxiosError) => {
       const cfg = error.config as TimedAxiosRequestConfig | undefined;
-      const elapsed =
-        cfg?._startMs !== undefined ? Date.now() - cfg._startMs : null;
       const status = error.response?.status;
       if (status && status >= 500) {
         logger.error(
-          `[${apiName}] server error`,
-          status,
-          cfg?.url,
-          elapsed !== null ? `${elapsed}ms` : "",
+          `[${apiName}] Something went wrong on our side. Please try again later.`,
         );
       } else if (status === 401 || status === 403) {
         logger.warn(`[${apiName}] auth error`, status, cfg?.url);
@@ -67,7 +61,9 @@ export function configureResponseInterceptor(
         logger.warn(`[${apiName}] rate limited`, cfg?.url);
       } else if (!error.response) {
         if (!cfg?._suppressNetworkErrorLog) {
-          logger.error(`[${apiName}] network error`, cfg?.url);
+          logger.error(
+            `[${apiName}] Unable to reach the service. Please check your connection and try again.`,
+          );
         }
       }
       return Promise.reject(error);

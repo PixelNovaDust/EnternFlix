@@ -40,7 +40,12 @@ export interface DialogBannerProps {
   data: import("./movie").Movie | null;
   mediaType: "movie" | "tv";
   onClose: () => void;
-  onExploreClick?: (query: string, title: string, isCast?: boolean) => void;
+  onExploreClick?: (
+    query: string,
+    title: string,
+    isCast?: boolean,
+    taxonomyType?: "genres" | "tags" | "categories" | "specialties",
+  ) => void;
 }
 
 export interface DialogSeasonSelectorProps {
@@ -73,13 +78,18 @@ export interface DialogAboutSectionProps {
   tags: Array<{ id: string; name: string }>;
   moodTags: Array<{ id: string; name: string }>;
   productionCompanies: Array<{ id: string; name: string }>;
-  contentRating?: "18_PLUS" | "21_PLUS";
+  contentRating?: string;
   releaseDate?: string;
   auditDate?: string;
   isTV: boolean;
   originCountry?: string[];
   originalLanguage?: string;
-  onExploreClick?: (query: string, title: string, isCast?: boolean) => void;
+  onExploreClick?: (
+    query: string,
+    title: string,
+    isCast?: boolean,
+    taxonomyType?: "genres" | "tags" | "categories" | "specialties",
+  ) => void;
   movieData?: import("./movie").Movie;
 }
 
@@ -89,7 +99,7 @@ export interface DialogInfoSectionProps {
   numberOfSeasons: number;
   overview: string;
   runtime?: number;
-  contentRating?: "18_PLUS" | "21_PLUS";
+  contentRating?: string;
   movieData?: import("./movie").Movie;
 }
 
@@ -101,7 +111,7 @@ export interface VideoControlsProps {
 export interface DialogActionButtonsProps {
   title: string;
   contentId?: string;
-  contentType?: "MOVIE" | "TV" | "PERSON";
+  contentType?: import("@/constants/contentTypes").SbpContentType | "PERSON";
   onClose?: () => void;
   onAddToListClick?: () => void;
   onLikeClick?: () => void;

@@ -12,7 +12,7 @@ vi.mock("@/lib/api/customAxios", () => ({
 }));
 
 import customAxios from "@/lib/api/customAxios";
-import { useBanner, useTrending } from "./useMovies";
+import { useBanner, useInfiniteDiscover } from "./useMovies";
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({
@@ -22,29 +22,51 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe("useBanner", () => {
-  it("loads then resolves with the first banner item", async () => {
+  it("loads a content-type banner", async () => {
     (customAxios.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      data: { data: { id: "banner-1", title: "Hero" } },
+      data: {
+        data: {
+          id: 241851966341,
+          slug: "hero",
+          title: "Hero",
+          overview: "Featured content",
+          backdrop: "https://cdn/banner.jpg",
+        },
+      },
     });
-    const { result } = renderHook(() => useBanner("movie"), { wrapper });
+    const { result } = renderHook(() => useBanner("MOVIE"), { wrapper });
     expect(result.current.isLoading).toBe(true);
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual({ id: "banner-1", title: "Hero" });
+    expect(result.current.data).toEqual({
+      id: "241851966341",
+      slug: "hero",
+      title: "Hero",
+      overview: "Featured content",
+      backdropUrl: "https://cdn/banner.jpg",
+    });
+    expect(customAxios.get).toHaveBeenCalledWith(
+      "contents/banner?contentType=MOVIE",
+    );
   });
 });
 
-describe("useTrending", () => {
-  it("wraps the custom API list in a paginated envelope", async () => {
+describe("useInfiniteDiscover", () => {
+  it("requests paginated discover pages and follows meta.pagination.hasNext", async () => {
     (customAxios.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      data: { data: { items: [{ id: "1" }, { id: "2" }] } },
+      data: {
+        data: [{ id: 7, slug: "seven", title: "Seven" }],
+        meta: { pagination: { page: 1, hasNext: true, totalElements: 30 } },
+      },
     });
-    const { result } = renderHook(() => useTrending(), { wrapper });
+    const { result } = renderHook(
+      () => useInfiniteDiscover("latest", "movie", true, "alpha_asc"),
+      { wrapper },
+    );
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toMatchObject({
-      page: 1,
-      total_pages: 1,
-      total_results: 2,
-      results: [{ id: "1" }, { id: "2" }],
-    });
+    expect(result.current.data?.pages[0].items[0]).toMatchObject({ id: "7" });
+    expect(result.current.hasNextPage).toBe(true);
+    expect(customAxios.get).toHaveBeenCalledWith(
+      "contents/discover?type=latest&page=1&size=20&content=movie&sort=alpha_asc",
+    );
   });
 });

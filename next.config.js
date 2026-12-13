@@ -1,4 +1,11 @@
 const path = require("path");
+const { loadEnvConfig } = require("@next/env");
+
+// next.config.js is evaluated before application modules. Load the same
+// .env files here so CSP and image rules use the application's API origins.
+// Restart Next after changing env values so generated headers are refreshed.
+loadEnvConfig(__dirname, process.env.NODE_ENV !== "production");
+
 const withBundleAnalyzer = require("@next/bundle-analyzer")({
   enabled: process.env.ANALYZE === "true",
 });
@@ -30,26 +37,30 @@ function originFromUrl(url) {
   }
 }
 
+function addHostEntry(origins, entry) {
+  if (!entry) return;
+  if (entry.includes("://")) {
+    const o = originFromUrl(entry);
+    if (o) origins.add(o);
+    return;
+  }
+  // Hostname only — allow both schemes (API is often http:// in local dev).
+  origins.add(`https://${entry}`);
+  origins.add(`http://${entry}`);
+}
+
 function collectAllowedOrigins() {
   const origins = new Set();
-  const apiOrigin = originFromUrl(process.env.NEXT_PUBLIC_CUSTOM_API_URL);
-  const imgOrigin = originFromUrl(
-    process.env.NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL,
-  );
-  if (apiOrigin) origins.add(apiOrigin);
-  if (imgOrigin) origins.add(imgOrigin);
+  addHostEntry(origins, process.env.NEXT_PUBLIC_CUSTOM_API_URL);
+  addHostEntry(origins, process.env.NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL);
+  addHostEntry(origins, process.env.NEXT_PUBLIC_SITE_URL);
 
   const extra = (process.env.NEXT_PUBLIC_IMAGE_HOSTS || "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
   for (const entry of extra) {
-    if (entry.includes("://")) {
-      const o = originFromUrl(entry);
-      if (o) origins.add(o);
-    } else {
-      origins.add(`https://${entry}`);
-    }
+    addHostEntry(origins, entry);
   }
   return Array.from(origins);
 }
@@ -91,7 +102,15 @@ function buildRemotePatterns() {
 function buildContentSecurityPolicy() {
   const isDev = process.env.NODE_ENV !== "production";
   const allowed = collectAllowedOrigins();
-  const allowedList = allowed.join(" ");
+  // API payloads may return absolute URLs on a different CDN host than
+  // NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL (e.g. cdn-dev vs cdn). In local dev,
+  // allow every *.emm4bi8s.dev origin so images are not blocked while env
+  // catches up — production still relies on explicit env hosts only.
+  const mediaSources = [...allowed];
+  if (isDev) {
+    mediaSources.push("https://*.emm4bi8s.dev");
+  }
+  const allowedList = mediaSources.join(" ");
   // Next.js App Router injects inline runtime scripts; without a nonce middleware
   // we must allow 'unsafe-inline' for scripts. Dev additionally needs 'unsafe-eval'
   // for HMR / React Refresh.
@@ -128,10 +147,24 @@ function buildContentSecurityPolicy() {
 /** @type {import('next').NextConfig} */
 const imageRemotePatterns = buildRemotePatterns();
 
+function buildCdnRewrite() {
+  const cdnOrigin = originFromUrl(process.env.NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL);
+  if (!cdnOrigin) return [];
+  return [
+    {
+      source: "/cdn/:path*",
+      destination: `${cdnOrigin}/:path*`,
+    },
+  ];
+}
+
 const nextConfig = {
   output: "standalone",
   turbopack: {
     root: path.resolve(__dirname),
+  },
+  async rewrites() {
+    return buildCdnRewrite();
   },
   poweredByHeader: false,
   reactStrictMode: true,
@@ -144,7 +177,7 @@ const nextConfig = {
     formats: ["image/avif", "image/webp"],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
-    minimumCacheTTL: 60,
+    minimumCacheTTL: 60 * 60 * 24,
     dangerouslyAllowSVG: true,
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
   },
@@ -177,15 +210,6 @@ const nextConfig = {
       {
         source: "/:path*",
         headers: securityHeaders,
-      },
-    ];
-  },
-  async redirects() {
-    return [
-      {
-        source: "/browse/genere/:id",
-        destination: "/browse/genre/:id",
-        permanent: true,
       },
     ];
   },

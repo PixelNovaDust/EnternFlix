@@ -24,15 +24,27 @@ describe("usePlayback", () => {
 
   it("resolves with playback data on success", async () => {
     (customAxios.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      data: { data: { masterPlaylistUrl: "https://cdn/test.m3u8" } },
+      data: {
+        data: {
+          duration: 120,
+          streaming: {
+            type: "HLS",
+            masterPlaylist: "movies/abc/master.m3u8",
+          },
+          video: { defaultQuality: "1080p", qualities: [] },
+          audio: { tracks: [] },
+          thumbnails: [],
+        },
+      },
     });
     const { result } = renderHook(() => usePlayback("movie", "abc"), {
       wrapper,
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual({
-      masterPlaylistUrl: "https://cdn/test.m3u8",
-    });
+    expect(result.current.data?.streaming.masterPlaylist).toBe(
+      "movies/abc/master.m3u8",
+    );
+    expect(result.current.data?.durationSec).toBe(120);
   });
 
   it("errors when API returns no data", async () => {

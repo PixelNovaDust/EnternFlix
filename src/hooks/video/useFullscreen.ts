@@ -25,7 +25,7 @@ export function useFullscreen(containerRef: RefObject<HTMLElement | null>) {
     try {
       await orientation.lock("landscape");
     } catch {
-      // Some browsers/devices block orientation lock without user gesture.
+
     }
   }, []);
 
@@ -39,7 +39,7 @@ export function useFullscreen(containerRef: RefObject<HTMLElement | null>) {
     try {
       orientation.unlock();
     } catch {
-      // Ignore unlock failures; browser default orientation handling will apply.
+
     }
   }, []);
 

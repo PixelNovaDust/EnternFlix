@@ -105,7 +105,7 @@ export default function VolumeControl({
         {getVolumeIcon()}
       </ControlButton>
 
-      {/* Volume Slider */}
+      {}
       <div className="w-0 group-hover:w-24 overflow-hidden transition-all duration-300">
         <input
           type="range"

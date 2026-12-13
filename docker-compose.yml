@@ -1,53 +1,30 @@
+# Production: runs a pre-built image. Nothing is built here.
+#
+# The image is environment-agnostic; every NEXT_PUBLIC_* value comes from the
+# env file at container start (docker/entrypoint.sh), so you can change the
+# configuration without rebuilding:
+#
+#   1. edit the env file
+#   2. docker compose up -d        # recreates the container with the new values
+#
+# Usage:
+#   ENTERNFLIX_IMAGE=enternflix:v1.0.0-65ad8e6fa docker compose up -d
+#   ENV_FILE=.env.other ENTERNFLIX_IMAGE=... docker compose up -d
+#
+# Build the image with: scripts/docker-build.sh   (prints the tag to use)
+# Local development with a build step: docker-compose.dev.yml
+
 services:
   web:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      # ---------------------------------------------------------------------------
-      # Do NOT add NEXT_PUBLIC_CUSTOM_API_URL or NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL
-      # here. The Dockerfile ARG defaults bake in placeholder URLs, which
-      # entrypoint.sh replaces at container startup with the real runtime values.
-      # Passing real URLs as build args defeats that strategy.
-      # ---------------------------------------------------------------------------
-      args:
-        NEXT_PUBLIC_ENABLE_LOGGING: ${NEXT_PUBLIC_ENABLE_LOGGING:-false}
-        NEXT_PUBLIC_HTTP_TIMEOUT_MS: ${NEXT_PUBLIC_HTTP_TIMEOUT_MS:-10000}
-        NEXT_PUBLIC_IMAGE_HOSTS: ${NEXT_PUBLIC_IMAGE_HOSTS:-api.emm4bi8s.dev,api-dev.emm4bi8s.dev,cdn.emm4bi8s.dev,cdn-dev.emm4bi8s.dev}
-    # Local build tags the image as enternflix:local-build.
-    # To use a pre-built ECR image instead, set ENTERNFLIX_IMAGE in your env file
-    # or prefix the command:
-    #   docker compose --env-file .env.dev up          (local build)
-    #   docker compose --env-file .env.dev up           (ECR image, if ENTERNFLIX_IMAGE is set in .env.dev)
-    image: ${ENTERNFLIX_IMAGE:-enternflix:local-build}
+    image: ${ENTERNFLIX_IMAGE:?Set ENTERNFLIX_IMAGE, e.g. enternflix:v1.0.0-65ad8e6fa}
     container_name: enternflix
-    # Runtime env vars — injected into the container and used by entrypoint.sh
-    # to replace placeholder URLs in the JS bundle before the server starts.
-    # Run with: docker compose --env-file .env.dev up   (dev)
-    #       or: docker compose --env-file .env.bi8s up  (prod)
+    env_file:
+      - ${ENV_FILE:-.env.bi8s}
     environment:
-      - NODE_ENV=production
-      - PORT=3000
-      - HOSTNAME=0.0.0.0
-      - NEXT_PUBLIC_CUSTOM_API_URL=${NEXT_PUBLIC_CUSTOM_API_URL}
-      - NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL=${NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL}
-      - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
-      - NEXT_PUBLIC_APP_ENV=${NEXT_PUBLIC_APP_ENV:-}
-      - NEXT_PUBLIC_ENABLE_LOGGING=${NEXT_PUBLIC_ENABLE_LOGGING:-false}
-      - NEXT_PUBLIC_HTTP_TIMEOUT_MS=${NEXT_PUBLIC_HTTP_TIMEOUT_MS:-10000}
+      # Fixed so the port mapping and the image healthcheck stay in sync.
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
     ports:
-      - "${PORT:-3000}:3000"
+      - "${HOST_PORT:-3000}:3000"
     restart: unless-stopped
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "wget",
-          "--quiet",
-          "--tries=1",
-          "--spider",
-          "http://localhost:3000/",
-        ]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s

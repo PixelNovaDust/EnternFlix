@@ -1,11 +1,53 @@
+import { formatContentRatingBadge } from "@/constants/contentRating";
+import {
+  sbpTypeToPlaybackScope,
+  sbpTypeToWatchQueryValue,
+  type SbpContentType,
+} from "@/constants/contentTypes";
 import { Movie } from "@/types/movie";
 import { TEXT_LIMITS } from "@/constants/common";
 
-export const getContentRating = (data: Movie): string => {
-  if (data?.contentRating) {
-    if (data.contentRating === "18_PLUS") return "A 18+";
-    if (data.contentRating === "21_PLUS") return "A 21+";
+function resolveSbpTypeForWatch(
+  contentType?: SbpContentType | string | null,
+): SbpContentType {
+  const scope = sbpTypeToPlaybackScope(contentType);
+  if (scope === "tv") return "EPISODE";
+  if (scope === "scene") return "SCENE";
+  return "MOVIE";
+}
+
+export function buildWatchUrl(
+  contentId: string | number,
+  contentType?: SbpContentType | string | null,
+  options?: { from?: string; search?: string },
+): string {
+  const typeParam = sbpTypeToWatchQueryValue(resolveSbpTypeForWatch(contentType));
+  const params = new URLSearchParams({
+    id: String(contentId),
+    type: typeParam,
+  });
+  if (options?.from) {
+    params.set("from", options.from);
   }
+  if (options?.search) {
+    const extra = new URLSearchParams(options.search.replace(/^\?/, ""));
+    extra.forEach((value, key) => {
+      if (
+        key !== "id" &&
+        key !== "type" &&
+        key !== "title" &&
+        key !== "cast"
+      ) {
+        params.set(key, value);
+      }
+    });
+  }
+  return `/watch?${params.toString()}`;
+}
+
+export const getContentRating = (data: Movie): string => {
+  const fromApi = formatContentRatingBadge(data?.contentRating);
+  if (fromApi) return fromApi;
 
   const year = new Date(
     data?.releaseDate || data?.firstAirDate || "",

@@ -5,20 +5,20 @@ import { useTitle } from "@/hooks/api/useTitle";
 import { useRouter } from "next/navigation";
 import DialogBanner from "./DialogBanner";
 import InfoDialog from "@/components/Dialogs/InfoDialog";
-import { DynamicDialogRenderer as DialogRenderer } from "@/utils/dynamicImports";
-import { useDialogManager } from "@/hooks/ui/useDialogManager";
 import { TitleDialogProps } from "@/types/components";
-import { useMovieTransition } from "@/hooks/ui/useMovieTransition";
-import { useExploreNavigation } from "@/hooks/ui/useExploreNavigation";
 import { siteConfig } from "@/config/site";
+import { toast } from "sonner";
+import { findPersonByName } from "@/services/content/personLookup";
+import { sbpTypeToBrowseSlug } from "@/constants/contentTypes";
+import { buildTaxonomyPath, sectionFromContentType } from "@/utils/taxonomy";
+import type { TaxonomyType } from "@/types/taxonomy";
 
 export default function TitleDialog({
   isOpen,
   titleId,
   onClose,
-  onMovieChange,
+  onBack,
   onOpenCastDialog,
-  onOpenDiscoverDialog,
 }: TitleDialogProps) {
   const [shouldFetchData, setShouldFetchData] = useState(false);
   const { data, error } = useTitle(titleId, shouldFetchData);
@@ -39,92 +39,104 @@ export default function TitleDialog({
   }, [isOpen, data?.content?.title]);
 
   const handleExploreClick = useCallback(
-    (idOrName: string, title: string, isCast?: boolean) => {
+    (
+      idOrName: string,
+      title: string,
+      isCast?: boolean,
+      taxonomyType: TaxonomyType = "genres",
+    ) => {
       if (isCast && onOpenCastDialog) {
-        onOpenCastDialog(idOrName, title, undefined, 10001);
-      } else {
-        // Navigate to genre page instead of opening discover dialog
-        const qs = title ? `?name=${encodeURIComponent(title)}` : "";
-        router.push(`/browse/genre/${idOrName}${qs}`);
-        onClose();
-      }
-    },
-    [onOpenCastDialog, router, onClose],
-  );
 
-  const handleClose = useCallback(() => {
-    onClose();
-  }, [onClose]);
+        findPersonByName(title)
+          .then((person) => {
+            if (!person) {
+              toast.info(`No profile found for ${title}.`);
+              return;
+            }
+            onOpenCastDialog(person.id, person.name, undefined, 10001);
+          })
+          .catch(() => toast.error(`Unable to open ${title}.`));
+        return;
+      }
+
+      const contentType = data?.content?.contentType;
+      const section = contentType
+        ? sectionFromContentType(sbpTypeToBrowseSlug(contentType))
+        : "movies";
+
+      router.push(buildTaxonomyPath(section, taxonomyType, title || idOrName));
+      onClose();
+    },
+    [onOpenCastDialog, router, onClose, data?.content?.contentType],
+  );
 
   useEffect(() => {
     if (isOpen) {
-      // Debounced fetch gating: only enable the network request 500ms after
-      // the dialog opens (avoids fetch-on-flicker when users brush past).
-      // Resetting on close is required so a subsequent open re-arms the timer.
-      // This is a synchronization with an external system (the data layer)
-      // and cannot be expressed as a pure derivation.
+
       const fetchTimer = setTimeout(() => {
         setShouldFetchData(true);
       }, 500);
 
       return () => clearTimeout(fetchTimer);
     } else {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+
       setShouldFetchData(false);
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    const handleEscapeKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && isOpen) {
-        onClose();
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener("keydown", handleEscapeKey);
-    }
-
-    return () => {
-      document.removeEventListener("keydown", handleEscapeKey);
-    };
-  }, [isOpen, onClose]);
-
-  const renderContent = () => {
-    if (error) {
-      return (
-        <div className="flex items-center justify-center h-96">
-          <div className="text-center">
-            <h1 className="text-2xl text-white mb-4">Oops!</h1>
-            <p className="text-gray-400">
-              {error instanceof Error ? error.message : "Content not found"}
-            </p>
-          </div>
-        </div>
-      );
-    }
-
-    if (!data) {
-      return null;
-    }
-
-    const titleData = data;
-
-    return (
-      <div className="relative transition-all duration-300 ease-in-out">
-        <DialogBanner
-          data={titleData.content}
-          mediaType={titleData.mediaType}
-          onClose={handleClose}
-          onExploreClick={handleExploreClick}
-        />
-      </div>
-    );
-  };
-
   return (
-    <InfoDialog isOpen={isOpen} onClose={onClose} zIndex={9999}>
-      {renderContent()}
+    <InfoDialog isOpen={isOpen} onClose={onClose} onBack={onBack} zIndex={9999}>
+      {({ handleClose, handleBack }) => {
+        const requestClose = onBack ? handleBack : handleClose;
+
+        if (error) {
+          return (
+            <div className="relative flex items-center justify-center h-96">
+              <button
+                type="button"
+                onClick={requestClose}
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 text-white hover:text-gray-300 transition-colors p-1.5 sm:p-2 bg-black/30 rounded-full backdrop-blur-sm z-50"
+                aria-label="Close dialog"
+              >
+                <svg
+                  className="w-5 h-5 sm:w-6 sm:h-6"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M6 18L18 6M6 6l12 12"
+                  />
+                </svg>
+              </button>
+              <div className="text-center">
+                <h1 className="text-2xl text-white mb-4">Oops!</h1>
+                <p className="text-gray-400">
+                  {error instanceof Error ? error.message : "Content not found"}
+                </p>
+              </div>
+            </div>
+          );
+        }
+
+        if (!data) {
+          return null;
+        }
+
+        return (
+          <div className="relative transition-all duration-300 ease-in-out">
+            <DialogBanner
+              data={data.content}
+              mediaType={data.mediaType}
+              onClose={requestClose}
+              onExploreClick={handleExploreClick}
+            />
+          </div>
+        );
+      }}
     </InfoDialog>
   );
 }

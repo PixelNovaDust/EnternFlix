@@ -1,6 +1,7 @@
 "use client";
 
-import RemoteImage from "@/components/UI/RemoteImage";
+import RemoteImage, { CARD_PLACEHOLDER_BG } from "@/components/UI/RemoteImage";
+import { IMAGE_QUALITY } from "@/constants/images";
 import MovieGridSkeleton from "@/components/UI/MovieGridSkeleton";
 import { Movie } from "@/types/movie";
 import { MovieGridProps } from "@/types/components";
@@ -20,6 +21,105 @@ import {
   DynamicMovieCardMetadata as MovieCardMetadata,
 } from "@/utils/dynamicImports";
 import { memo, useState } from "react";
+import { useCardPreviewHover } from "@/hooks/ui/useCardPreviewHover";
+
+interface MovieCardItemProps {
+  movie: Movie;
+  index: number;
+  columns: number;
+  disableHover: boolean;
+  disableAnimation: boolean;
+  eagerLoadCount: number;
+  onMovieClick: (movieId: number | string) => void;
+  onCardHover?: () => void;
+  handleKeyPress: (
+    event: React.KeyboardEvent,
+    callback: () => void,
+  ) => void;
+}
+
+const MovieCardItem = memo(function MovieCardItem({
+  movie,
+  index,
+  columns,
+  disableHover,
+  disableAnimation,
+  eagerLoadCount,
+  onMovieClick,
+  onCardHover,
+  handleKeyPress,
+}: MovieCardItemProps) {
+  const backdropUrl = getImageUrl(movie?.backdropPath, "w780");
+  const cardTitle = movie?.title?.trim() || "Untitled";
+  const positionClass = getCardPositionClass(index, columns);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const hasImage = Boolean(backdropUrl);
+  const showLoaderBg = hasImage && !imageLoaded;
+  const { previewActive, onMouseEnter, onMouseLeave } = useCardPreviewHover();
+
+  return (
+    <div
+      className={`group/item relative z-0 w-full aspect-video transition-all duration-300 ease-in-out hover:z-[80] focus-within:z-[80] ${
+        disableAnimation
+          ? "opacity-100"
+          : "opacity-0 scale-95 animate-fadeInScale"
+      }`}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+    >
+      <button
+        className={`w-full h-full border-0 p-0 cursor-pointer block rounded overflow-hidden relative${showLoaderBg ? ` ${CARD_PLACEHOLDER_BG}` : ""}`}
+        onClick={() => onMovieClick(movie.id)}
+        onMouseEnter={onCardHover}
+        aria-label={cardTitle}
+        title={cardTitle}
+      >
+        <RemoteImage
+          className="object-cover object-center transition-opacity duration-500 shadow-xl w-full h-full rounded"
+          src={backdropUrl || null}
+          alt=""
+          fill
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 16vw"
+          loading={index < eagerLoadCount ? "eager" : "lazy"}
+          quality={IMAGE_QUALITY.POSTER_GRID}
+          onLoad={() => setImageLoaded(true)}
+          fallbackClassName="rounded"
+        />
+      </button>
+
+      {!disableHover && (
+        <MovieCardHoverOverlay
+          backdropUrl={backdropUrl}
+          positionClass={positionClass}
+          previewActive={previewActive}
+          data={movie}
+          navigateToTitle={() => onMovieClick(movie.id)}
+          handleKeyPress={handleKeyPress}
+        >
+          <div data-prevent-title-open className="pointer-events-auto self-start">
+            <MovieCardActionButtons
+              contentId={movie.id?.toString() || ""}
+              title={movie?.title || "this title"}
+              contentType={movie.contentType || "MOVIE"}
+              onAddClick={() => {}}
+              onLikeClick={() => {}}
+              onInfoClick={() => onMovieClick(movie.id)}
+              handleKeyPress={handleKeyPress}
+            />
+          </div>
+          <MovieCardMetadata
+            truncatedTitle={getTruncatedTitle(movie)}
+            releaseYear={getReleaseYear(movie)}
+            contentType={getContentType(movie)}
+            duration={getDuration(movie)}
+            genres={getGenres(movie)}
+            data={movie}
+          />
+        </MovieCardHoverOverlay>
+      )}
+    </div>
+  );
+});
 
 function MovieGrid({
   movies,
@@ -42,75 +142,11 @@ function MovieGrid({
     {
       2: "grid-cols-1 sm:grid-cols-2",
       3: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3",
-      4: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
+      4: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4",
       5: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
       6: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-6",
     }[columns] ||
     "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
-
-  const MovieCardItem = ({ movie, index }: { movie: Movie; index: number }) => {
-    const backdropUrl = getImageUrl(movie?.backdropPath, "w780");
-    const positionClass = getCardPositionClass(index, columns);
-    const [imageLoaded, setImageLoaded] = useState(false);
-
-    return (
-      <div
-        className={`group/item relative z-0 w-full aspect-video transition-all duration-300 ease-in-out hover:z-[80] focus-within:z-[80] ${
-          disableAnimation
-            ? "opacity-100"
-            : "opacity-0 scale-95 animate-fadeInScale"
-        }`}
-      >
-        <button
-          className={`w-full h-full border-0 p-0 cursor-pointer block rounded overflow-hidden relative${imageLoaded ? "" : " bg-zinc-800/40"}`}
-          onClick={() => onMovieClick(movie.id)}
-          onMouseEnter={onCardHover}
-          aria-label={`View details for ${movie?.title || "this title"}`}
-        >
-          <RemoteImage
-            className="object-cover transition-opacity duration-500 shadow-xl w-full h-full rounded"
-            src={backdropUrl}
-            alt={movie?.title || "Movie backdrop"}
-            width={780}
-            height={439}
-            loading={index < eagerLoadCount ? "eager" : "lazy"}
-            onLoad={() => setImageLoaded(true)}
-            fallbackClassName="w-full h-full flex items-center justify-center text-gray-400 text-sm bg-gray-800 rounded"
-          />
-        </button>
-
-        {!disableHover && (
-          <MovieCardHoverOverlay
-            backdropUrl={backdropUrl}
-            positionClass={positionClass}
-            data={movie}
-            navigateToTitle={() => onMovieClick(movie.id)}
-            handleKeyPress={handleKeyPress}
-          >
-            <MovieCardActionButtons
-              contentId={movie.id?.toString() || ""}
-              title={movie?.title || "this title"}
-              contentType={movie.contentType || "MOVIE"}
-              onAddClick={() => {}}
-              onLikeClick={() => {}}
-              onInfoClick={() => onMovieClick(movie.id)}
-              handleKeyPress={handleKeyPress}
-            />
-            <MovieCardMetadata
-              truncatedTitle={getTruncatedTitle(movie)}
-              releaseYear={getReleaseYear(movie)}
-              contentType={getContentType(movie)}
-              duration={getDuration(movie)}
-              genres={getGenres(movie)}
-              onTitleClick={() => onMovieClick(movie.id)}
-              handleKeyPress={handleKeyPress}
-              data={movie}
-            />
-          </MovieCardHoverOverlay>
-        )}
-      </div>
-    );
-  };
 
   return (
     <div
@@ -123,9 +159,16 @@ function MovieGrid({
       >
         {movies.map((movie, index) => (
           <MovieCardItem
-            key={`${movie.id}-${index}`}
+            key={movie.id}
             movie={movie}
             index={index}
+            columns={columns}
+            disableHover={disableHover}
+            disableAnimation={disableAnimation}
+            eagerLoadCount={eagerLoadCount}
+            onMovieClick={onMovieClick}
+            onCardHover={onCardHover}
+            handleKeyPress={handleKeyPress}
           />
         ))}
       </div>

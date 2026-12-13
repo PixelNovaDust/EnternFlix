@@ -3,46 +3,30 @@
 import { useEffect, useState, useMemo, useCallback, useRef, memo } from "react";
 import { MovieListProps } from "@/types/components";
 import { HOOK_MAP } from "@/constants/hookMap";
+import { useDiscoverRow } from "@/hooks/api/useDiscoverRow";
 import { Movie } from "@/types/movie";
 import {
   DynamicScrollButton as ScrollButton,
   DynamicMovieListRow as MovieListRow,
   DynamicMovieListHeader as MovieListHeader,
-  DynamicDialogRenderer as DialogRenderer,
 } from "@/utils/dynamicImports";
 import { useDialogManager } from "@/hooks/ui/useDialogManager";
 import { useMovieScroll } from "@/hooks/ui/useMovieScroll";
 import { useDialogBodyScroll } from "@/hooks/ui/useDialogBodyScroll";
 import { useBodyOverflow } from "@/hooks/ui/useBodyOverflow";
 import { useHoverState } from "@/hooks/ui/useHoverState";
-import { useRouter } from "next/navigation";
 import MovieListSkeleton from "@/components/MovieList/MovieListSkeleton";
-import {
-  fetchFreshExploreMovies,
-  getDiscoverNavigation,
-} from "@/services/content/exploreContent";
+import { getDiscoverExploreParams } from "@/services/content/exploreContent";
 
 const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
-  const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showLeftButton, setShowLeftButton] = useState(false);
   const [showRightButton, setShowRightButton] = useState(true);
   const [showExploreButton, setShowExploreButton] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(false);
 
-  const useHook = HOOK_MAP[hookName];
-  const { data: response, error, isLoading } = useHook?.() || {};
-  const {
-    dialogState,
-    dialogStack,
-    hasBackNavigation,
-    openExploreDialog,
-    openInfoDialog,
-    openCastDialog,
-    openDiscoverDialog,
-    goBack,
-    closeDialog,
-  } = useDialogManager();
+  const { data: response, error, isLoading } = useDiscoverRow(hookName);
+  const { dialogState, openExploreDialog, openInfoDialog } = useDialogManager();
 
   const movies = useMemo(() => response?.results || [], [response?.results]);
   const listMovies = useMemo(() => movies.slice(0, 20), [movies]);
@@ -85,22 +69,22 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
     setShowExploreButton(false);
   }, []);
 
-  const handleExploreClick = useCallback(async () => {
-    try {
-      const freshMovies = await fetchFreshExploreMovies(hookName, movies);
-      const discoverNavigation = getDiscoverNavigation(hookName);
-
-      if (discoverNavigation) {
-        const { pagePath, queryType } = discoverNavigation;
-        router.push(queryType ? `${pagePath}?type=${queryType}` : pagePath);
-      } else {
-        // Disable pagination for non-discover lists (backward compatibility)
-        openExploreDialog(title, freshMovies.length > 0 ? freshMovies : movies);
-      }
-    } catch {
-      openExploreDialog(title, movies);
+  const handleExploreClick = useCallback(() => {
+    const discoverParams = getDiscoverExploreParams(hookName);
+    if (discoverParams) {
+      openExploreDialog(
+        title,
+        movies,
+        undefined,
+        discoverParams.type,
+        discoverParams.content,
+        true,
+      );
+      return;
     }
-  }, [openExploreDialog, title, movies, hookName, router]);
+
+    openExploreDialog(title, movies);
+  }, [openExploreDialog, title, movies, hookName]);
 
   const handleMovieClick = useCallback(
     (movieId: number | string) => {
@@ -140,11 +124,11 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
     };
   }, [movies, checkScrollButtons]);
 
-  if (!useHook) {
+  if (!HOOK_MAP[hookName]) {
     return null;
   }
 
-  if (isLoading) {
+  if (isLoading && movies.length === 0) {
     return <MovieListSkeleton title={title} />;
   }
 
@@ -179,7 +163,7 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
           role="region"
           aria-label={`${title} carousel`}
         >
-          {/* Left gradient overlay */}
+          {}
           {!dialogState.isOpen &&
             shouldShowInteractiveScroll &&
             showLeftButton && (
@@ -217,7 +201,7 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
             }
           />
 
-          {/* Right gradient overlay */}
+          {}
           {!dialogState.isOpen &&
             shouldShowInteractiveScroll &&
             showRightButton && (
@@ -231,16 +215,6 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
         </div>
       </div>
 
-      <DialogRenderer
-        dialogStack={dialogStack}
-        hasBackNavigation={hasBackNavigation}
-        onClose={closeDialog}
-        onBack={goBack}
-        onMovieClick={handleMovieClick}
-        onInfoDialogOpen={handleMovieClick}
-        onOpenCastDialog={openCastDialog}
-        onOpenDiscoverDialog={openDiscoverDialog}
-      />
     </>
   );
 };

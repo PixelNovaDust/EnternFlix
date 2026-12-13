@@ -7,7 +7,6 @@ import MovieGrid from "@/components/UI/MovieGrid";
 import SortDropdown, { type SortOption } from "@/components/UI/SortDropdown";
 import { useInfiniteDiscover } from "@/hooks/api/useMovies";
 import { useDialogManager } from "@/hooks/ui/useDialogManager";
-import { DynamicDialogRenderer as DialogRenderer } from "@/utils/dynamicImports";
 
 type BrowseMode = "latest" | "recent" | "popular" | "trending";
 type ContentType = "movie" | "tv" | "all";
@@ -46,14 +45,7 @@ export default function BrowseCollectionPageContent({
     isLoading,
   } = useInfiniteDiscover(mode, contentType, true, selectedSort || undefined);
 
-  const {
-    dialogStack,
-    hasBackNavigation,
-    openInfoDialog,
-    openCastDialog,
-    goBack,
-    closeDialog,
-  } = useDialogManager();
+  const { openInfoDialog } = useDialogManager();
 
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
@@ -77,7 +69,6 @@ export default function BrowseCollectionPageContent({
     [pathname, router, searchParams],
   );
 
-  // Intersection Observer for infinite scroll
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -147,20 +138,11 @@ export default function BrowseCollectionPageContent({
             fullWidth={true}
             isLoading={isLoading}
           />
-          {/* Infinite scroll trigger */}
+          {}
           <div ref={loadMoreRef} className="h-px" />
         </div>
       </section>
 
-      <DialogRenderer
-        dialogStack={dialogStack}
-        hasBackNavigation={hasBackNavigation}
-        onClose={closeDialog}
-        onBack={goBack}
-        onMovieClick={handleMovieClick}
-        onInfoDialogOpen={handleMovieClick}
-        onOpenCastDialog={openCastDialog}
-      />
     </PageLayout>
   );
 }

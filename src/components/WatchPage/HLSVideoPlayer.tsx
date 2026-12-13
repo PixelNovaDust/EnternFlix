@@ -1,48 +1,55 @@
 import { useEffect, useRef, forwardRef } from "react";
-import Hls from "hls.js";
-import { HLS_CONFIG } from "@/constants/video";
-import { constructVideoUrl } from "@/utils/videoHelpers";
+import { createWatchHlsConfig } from "@/lib/video/hlsClientConfig";
+import { constructVideoUrl, isHlsMediaPath } from "@/utils/videoHelpers";
+import { handleWatchHlsFatalError } from "@/utils/hlsErrorHandling";
+import { hlsStreamUnavailableMessage } from "@/utils/videoPlayback";
 
 interface HLSVideoPlayerProps {
   masterPlaylistUrl: string;
   showVideo: boolean;
+  startLevelIndex?: number;
   onManifestParsed: () => void;
   onError: (error: string) => void;
   onPlay: () => void;
   onPause: () => void;
   onTimeUpdate: (time: number) => void;
+  onBufferProgress?: () => void;
+  onBufferingChange?: (buffering: boolean) => void;
   onDurationChange: (duration: number) => void;
   onVideoClick: () => void;
 }
+
+type HlsInstance = import("hls.js").default;
 
 const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
   (
     {
       masterPlaylistUrl,
       showVideo,
+      startLevelIndex,
       onManifestParsed,
       onError,
       onPlay,
       onPause,
       onTimeUpdate,
+      onBufferProgress,
+      onBufferingChange,
       onDurationChange,
       onVideoClick,
     },
     ref,
   ) => {
     const videoRef = useRef<HTMLVideoElement>(null);
-    const hlsRef = useRef<Hls | null>(null);
+    const hlsRef = useRef<HlsInstance | null>(null);
 
-    // Stash the latest callbacks in a ref so the HLS init effect can call
-    // them without depending on their (often unstable) identity. This avoids
-    // tearing down and re-initialising the HLS pipeline whenever a parent
-    // recreates an event handler.
     const callbacksRef = useRef({
       onManifestParsed,
       onError,
       onPlay,
       onPause,
       onTimeUpdate,
+      onBufferProgress,
+      onBufferingChange,
       onDurationChange,
     });
     useEffect(() => {
@@ -52,6 +59,8 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
         onPlay,
         onPause,
         onTimeUpdate,
+        onBufferProgress,
+        onBufferingChange,
         onDurationChange,
       };
     });
@@ -72,29 +81,111 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
       const video = videoRef.current;
       const videoUrl = constructVideoUrl(masterPlaylistUrl);
       const cb = callbacksRef;
+      const useHls =
+        isHlsMediaPath(masterPlaylistUrl) || isHlsMediaPath(videoUrl);
 
-      if (Hls.isSupported()) {
-        const hls = new Hls({
-          enableWorker: HLS_CONFIG.ENABLE_WORKER,
-          lowLatencyMode: HLS_CONFIG.LOW_LATENCY_MODE,
-          backBufferLength: HLS_CONFIG.BACK_BUFFER_LENGTH,
-        });
+      const notifyReady = () => {
+        cb.current.onManifestParsed();
+      };
 
-        hlsRef.current = hls;
-        hls.loadSource(videoUrl);
-        hls.attachMedia(video);
+      const handleTimeUpdate = () => cb.current.onTimeUpdate(video.currentTime);
+      const handleDurationChange = () =>
+        cb.current.onDurationChange(video.duration);
+      const handleBufferProgress = () =>
+        cb.current.onBufferProgress?.();
+      const handlePlay = () => cb.current.onPlay();
+      const handlePause = () => cb.current.onPause();
+      const setBuffering = (value: boolean) =>
+        cb.current.onBufferingChange?.(value);
+      const handleWaiting = () => setBuffering(true);
+      const handlePlaying = () => setBuffering(false);
+      const handleSeeking = () => setBuffering(true);
+      const handleSeeked = () => setBuffering(false);
+      const handleVideoError = () => {
+        cb.current.onError("Failed to load video");
+      };
 
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          cb.current.onManifestParsed();
-          // Don't autoplay - let user click to play
-          // Browsers block autoplay without user interaction
-        });
+      video.addEventListener("timeupdate", handleTimeUpdate);
+      video.addEventListener("progress", handleBufferProgress);
+      video.addEventListener("durationchange", handleDurationChange);
+      video.addEventListener("play", handlePlay);
+      video.addEventListener("pause", handlePause);
+      video.addEventListener("waiting", handleWaiting);
+      video.addEventListener("playing", handlePlaying);
+      video.addEventListener("seeking", handleSeeking);
+      video.addEventListener("seeked", handleSeeked);
 
-        hls.on(Hls.Events.ERROR, (event, data) => {
-          if (data.fatal) {
+      let cancelled = false;
+
+      const cleanupListeners = () => {
+        video.removeEventListener("timeupdate", handleTimeUpdate);
+        video.removeEventListener("progress", handleBufferProgress);
+        video.removeEventListener("durationchange", handleDurationChange);
+        video.removeEventListener("play", handlePlay);
+        video.removeEventListener("pause", handlePause);
+        video.removeEventListener("waiting", handleWaiting);
+        video.removeEventListener("playing", handlePlaying);
+        video.removeEventListener("seeking", handleSeeking);
+        video.removeEventListener("seeked", handleSeeked);
+        video.removeEventListener("error", handleVideoError);
+        setBuffering(false);
+      };
+
+      if (!useHls) {
+        video.src = videoUrl;
+        video.addEventListener("loadedmetadata", notifyReady, { once: true });
+        video.addEventListener("error", handleVideoError);
+
+        return () => {
+          cancelled = true;
+          cleanupListeners();
+          video.pause();
+          video.removeAttribute("src");
+          video.load();
+        };
+      }
+
+      const setupHls = async () => {
+        const Hls = (await import("hls.js")).default;
+        if (cancelled) return;
+
+        if (Hls.isSupported()) {
+          const hls = new Hls(createWatchHlsConfig());
+
+          hlsRef.current = hls;
+          hls.loadSource(videoUrl);
+          hls.attachMedia(video);
+
+          hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
+            if (
+              startLevelIndex !== undefined &&
+              startLevelIndex >= 0 &&
+              startLevelIndex < data.levels.length
+            ) {
+              hls.startLevel = startLevelIndex;
+            }
+            notifyReady();
+          });
+
+          hls.on(Hls.Events.ERROR, (_event, data) => {
+            if (!data.fatal) return;
+
+            const fatalOutcome = handleWatchHlsFatalError(
+              hls,
+              data,
+              cb.current.onError,
+            );
+            if (fatalOutcome === "destroyed") {
+              hlsRef.current = null;
+              return;
+            }
+            if (fatalOutcome === "recovered") {
+              return;
+            }
+
             switch (data.type) {
               case Hls.ErrorTypes.NETWORK_ERROR:
-                cb.current.onError("Network error - failed to load video");
+                cb.current.onError(hlsStreamUnavailableMessage(data.response?.code));
                 hls.startLoad();
                 break;
               case Hls.ErrorTypes.MEDIA_ERROR:
@@ -104,43 +195,30 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
               default:
                 cb.current.onError("Fatal error - cannot play video");
                 hls.destroy();
+                hlsRef.current = null;
                 break;
             }
-          }
-        });
-      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-        video.src = videoUrl;
-        video.addEventListener("loadedmetadata", () => {
-          cb.current.onManifestParsed();
-          // Don't autoplay - let user click to play
-        });
-      } else {
-        cb.current.onError("HLS is not supported in this browser");
-      }
+          });
+        } else if (video.canPlayType("application/vnd.apple.mpegurl") !== "") {
+          video.src = videoUrl;
+          video.addEventListener("loadedmetadata", notifyReady, { once: true });
+        } else {
+          cb.current.onError("HLS is not supported in this browser");
+        }
+      };
 
-      const handleTimeUpdate = () => cb.current.onTimeUpdate(video.currentTime);
-      const handleDurationChange = () =>
-        cb.current.onDurationChange(video.duration);
-      const handlePlay = () => cb.current.onPlay();
-      const handlePause = () => cb.current.onPause();
-
-      video.addEventListener("timeupdate", handleTimeUpdate);
-      video.addEventListener("durationchange", handleDurationChange);
-      video.addEventListener("play", handlePlay);
-      video.addEventListener("pause", handlePause);
+      void setupHls();
 
       return () => {
-        video.removeEventListener("timeupdate", handleTimeUpdate);
-        video.removeEventListener("durationchange", handleDurationChange);
-        video.removeEventListener("play", handlePlay);
-        video.removeEventListener("pause", handlePause);
+        cancelled = true;
+        cleanupListeners();
 
         if (hlsRef.current) {
           hlsRef.current.destroy();
           hlsRef.current = null;
         }
       };
-    }, [masterPlaylistUrl]);
+    }, [masterPlaylistUrl, startLevelIndex]);
 
     return (
       <video

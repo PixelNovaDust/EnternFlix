@@ -18,7 +18,7 @@ describe("useDropdown", () => {
 
     const { result } = renderHook(() => {
       const { dropdownRef } = useDropdown(true, onClose);
-      // Attach the inside element to the ref using a layout effect-like pattern.
+
       const refSetter = useRef<HTMLDivElement>(null);
       refSetter.current = dropdownRef.current;
       dropdownRef.current = inside;

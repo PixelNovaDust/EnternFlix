@@ -1,18 +1,3 @@
-/**
- * Centralized, validated runtime configuration.
- *
- * Rules:
- * - This is the ONLY module allowed to read `process.env.*` in app code.
- * - Required vars are validated on first load — fail-fast on the server, warn
- *   in the browser so a single missing key does not crash the app shell.
- * - Only `NEXT_PUBLIC_*` values are inlined into the client bundle. Never put
- *   secrets behind that prefix.
- * - `NEXT_PUBLIC_*` values MUST be accessed via literal dot-notation
- *   (e.g. `process.env.NEXT_PUBLIC_FOO`) so Next.js can statically replace
- *   them at build time. Dynamic `process.env[name]` bracket access resolves
- *   to `undefined` in the browser. The validators below therefore receive
- *   pre-evaluated values plus a name (for error messages only).
- */
 
 type AppEnv = "development" | "test" | "production";
 type LogLevel = "debug" | "info" | "warn" | "error" | "off";
@@ -24,9 +9,9 @@ interface AppConfig {
   isTest: boolean;
   logLevel: LogLevel;
   app: {
-    // CI-injected build version, e.g. "v1.4.2". Empty string in local dev.
+
     version: string;
-    // Deployment environment label ("dev" | "prod" | "").
+
     deployEnv: string;
   };
   http: {
@@ -97,11 +82,11 @@ export const config: AppConfig = {
     deployEnv: withDefault(process.env.NEXT_PUBLIC_APP_ENV, ""),
   },
   http: {
-    // Axios per-request timeout, in milliseconds.
+
     timeoutMs: parseInteger(process.env.NEXT_PUBLIC_HTTP_TIMEOUT_MS, 10_000),
   },
   customApi: {
-    // Primary backend — application is non-functional without these.
+
     baseUrl: requireValue(
       "NEXT_PUBLIC_CUSTOM_API_URL",
       process.env.NEXT_PUBLIC_CUSTOM_API_URL,
@@ -112,7 +97,7 @@ export const config: AppConfig = {
     ),
   },
   images: {
-    // Comma-separated extra hostnames allowed by `next/image`.
+
     extraHosts: parseList(process.env.NEXT_PUBLIC_IMAGE_HOSTS),
   },
 };

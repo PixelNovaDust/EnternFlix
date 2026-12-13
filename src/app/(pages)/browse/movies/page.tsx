@@ -38,8 +38,6 @@ export default async function MoviesPage() {
         movieLists={[
           { title: "Recently Added", hookName: "recentlyAdded" },
           { title: "Latest Movies", hookName: "latestMovies" },
-          { title: "Trending Movies", hookName: "trendingMovies" },
-          { title: "Popular Movies", hookName: "popularMovies" },
         ]}
       />
     </HydrationBoundary>

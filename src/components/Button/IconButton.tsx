@@ -1,14 +1,15 @@
 "use client";
 
-import { memo } from "react";
+import { memo, type MouseEventHandler } from "react";
 
 export type IconButtonVariant = "add" | "like" | "check";
 
 interface IconButtonProps {
   variant: IconButtonVariant;
-  onClick?: () => void;
+  onClick?: MouseEventHandler<HTMLButtonElement>;
   className?: string;
   ariaLabel?: string;
+  title?: string;
 }
 
 function IconButton({
@@ -16,6 +17,7 @@ function IconButton({
   onClick,
   className = "",
   ariaLabel,
+  title,
 }: IconButtonProps) {
   const baseClasses =
     "bg-zinc-800/80 hover:bg-zinc-700/80 border-2 border-zinc-600 hover:border-zinc-500 text-white p-1.5 sm:p-2 rounded-full transition-colors";
@@ -74,11 +76,15 @@ function IconButton({
     check: "Added",
   };
 
+  const label = ariaLabel || defaultLabels[variant];
+
   return (
     <button
+      type="button"
       onClick={onClick}
       className={`${baseClasses} ${className}`}
-      aria-label={ariaLabel || defaultLabels[variant]}
+      aria-label={label}
+      {...(title ? { title } : {})}
     >
       {icons[variant]}
     </button>

@@ -7,28 +7,16 @@ import { twMerge } from "tailwind-merge";
 import { useNavbar } from "@/hooks/ui/useNavbar";
 import { NavbarProps } from "@/types/navbar";
 import { DESKTOP_NAV_LINKS } from "@/constants/navbar";
-import Link from "next/link";
-import SearchField from "@/components/UI/SearchField";
-import { useNavbarSearch } from "@/hooks/ui/useNavbarSearch";
+import AppLink from "@/components/UI/AppLink";
+import NavbarSearchIcon from "@/components/Navbar/NavbarSearchIcon";
 import { useDialogBodyScroll } from "@/hooks/ui/useDialogBodyScroll";
 
 const Navbar = ({ classname = "" }: NavbarProps) => {
   const pathname = usePathname();
   const { showBackground, showMobileMenu, toggleMobileMenu } = useNavbar();
-  const {
-    searchContainerRef,
-    isSearchOpen,
-    searchValue,
-    selectedScope,
-    handleSearchOpen,
-    handleSearchChange,
-    handleClearSearch,
-    handleScopeChange,
-  } = useNavbarSearch();
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsMounted(true);
   }, []);
 
@@ -39,7 +27,8 @@ const Navbar = ({ classname = "" }: NavbarProps) => {
     pathname === "/movies" ||
     pathname === "/tv-shows" ||
     pathname?.startsWith("/browse/movies") ||
-    pathname?.startsWith("/browse/tv-shows");
+    pathname?.startsWith("/browse/tv-shows") ||
+    pathname?.startsWith("/browse/scenes");
 
   const navbarBackgroundClass = isTransparentRoute
     ? showBackground
@@ -55,8 +44,7 @@ const Navbar = ({ classname = "" }: NavbarProps) => {
       <div
         className={`px-4 sm:px-6 md:px-16 py-4 flex flex-row items-center transition duration-500 ${navbarBackgroundClass}`}
       >
-        {/* Logo */}
-        <Link
+        <AppLink
           href="/browse"
           aria-label="EnternFlix home"
           className="inline-flex items-center"
@@ -70,39 +58,24 @@ const Navbar = ({ classname = "" }: NavbarProps) => {
             priority
             className="cursor-pointer h-8 md:h-10 w-auto object-contain hover:opacity-90 transition"
           />
-        </Link>
+        </AppLink>
 
-        {/* Desktop Navigation */}
         <div className="flex-row ml-4 sm:ml-6 md:ml-8 gap-4 sm:gap-6 md:gap-8 hidden md:flex">
           {DESKTOP_NAV_LINKS.map(({ href, label }) => (
-            <Link
+            <AppLink
               key={href}
               href={href}
               aria-current={pathname?.startsWith(href) ? "page" : undefined}
               className="text-sm text-gray-300 hover:text-white transition cursor-pointer aria-[current=page]:text-white"
             >
               {label}
-            </Link>
+            </AppLink>
           ))}
         </div>
 
-        {/* Right Side - Search + Hamburger */}
         {isMounted && (
-          <div
-            ref={searchContainerRef}
-            className="flex flex-row ml-auto gap-2 md:gap-4 items-center"
-          >
-            <SearchField
-              isOpen={isSearchOpen}
-              value={searchValue}
-              selectedScope={selectedScope}
-              onOpen={handleSearchOpen}
-              onChange={handleSearchChange}
-              onClear={handleClearSearch}
-              onScopeChange={handleScopeChange}
-            />
-
-            {/* Hamburger — mobile only, animates burger ↔ X */}
+          <div className="flex flex-row ml-auto gap-2 md:gap-4 items-center">
+            <NavbarSearchIcon />
             <button
               type="button"
               className="md:hidden flex flex-col justify-center items-center w-6 h-6 gap-0 focus:outline-none"
@@ -135,7 +108,6 @@ const Navbar = ({ classname = "" }: NavbarProps) => {
         )}
       </div>
 
-      {/* Mobile Menu Overlay */}
       {showMobileMenu && (
         <div
           id="mobile-nav-menu"
@@ -144,7 +116,6 @@ const Navbar = ({ classname = "" }: NavbarProps) => {
           aria-modal="true"
           aria-label="Navigation menu"
         >
-          {/* Close button — absolute top-right */}
           <button
             type="button"
             onClick={toggleMobileMenu}
@@ -164,8 +135,7 @@ const Navbar = ({ classname = "" }: NavbarProps) => {
             </svg>
           </button>
 
-          {/* Logo — centered */}
-          <Link
+          <AppLink
             href="/"
             aria-label="EnternFlix home"
             onClick={toggleMobileMenu}
@@ -179,15 +149,14 @@ const Navbar = ({ classname = "" }: NavbarProps) => {
               loading="eager"
               className="h-10 w-auto object-contain"
             />
-          </Link>
+          </AppLink>
 
-          {/* Nav links — centered below logo */}
           <nav
             className="flex flex-col items-center gap-6 sm:gap-8"
             aria-label="Mobile navigation"
           >
             {DESKTOP_NAV_LINKS.map(({ href, label }) => (
-              <Link
+              <AppLink
                 key={href}
                 href={href}
                 onClick={toggleMobileMenu}
@@ -195,7 +164,7 @@ const Navbar = ({ classname = "" }: NavbarProps) => {
                 className="text-lg sm:text-xl font-medium text-gray-300 hover:text-white transition aria-[current=page]:text-white"
               >
                 {label}
-              </Link>
+              </AppLink>
             ))}
           </nav>
         </div>

@@ -3,8 +3,11 @@
 import { memo } from "react";
 import ActionButton from "@/components/Button/ActionButton";
 import IconButton from "@/components/Button/IconButton";
+import Tooltip from "@/components/UI/Tooltip";
 import { DialogActionButtonsProps } from "@/types/title";
 import { useTransition } from "@/contexts/TransitionContext";
+import { useDialogManager } from "@/hooks/ui/useDialogManager";
+import { buildWatchUrl } from "@/utils/contentHelpers";
 
 function DialogActionButtons({
   title,
@@ -15,19 +18,22 @@ function DialogActionButtons({
   onLikeClick,
 }: DialogActionButtonsProps) {
   const { navigateWithTransition } = useTransition();
+  const { dismissAllDialogs } = useDialogManager();
 
   const handlePlayClick = () => {
-    const type = contentType === "TV" ? "tv" : "movie";
+    if (!contentId) return;
     const pathname =
       typeof window === "undefined" ? "/" : window.location.pathname;
     const currentParams =
       typeof window === "undefined" ? "" : window.location.search;
 
-    let watchUrl = `/watch?id=${contentId}&type=${type}&from=${pathname}`;
-    if (currentParams) {
-      watchUrl += `&${currentParams.substring(1)}`;
-    }
-    navigateWithTransition(watchUrl);
+    navigateWithTransition(
+      buildWatchUrl(contentId, contentType, {
+        from: pathname,
+        search: currentParams,
+      }),
+      dismissAllDialogs,
+    );
   };
 
   return (
@@ -44,8 +50,12 @@ function DialogActionButtons({
           onClick={handlePlayClick}
           className="text-xs sm:text-sm md:text-base lg:text-lg py-1 sm:py-1.5 md:py-2 px-4 sm:px-6 md:px-8"
         />
-        <IconButton variant="add" onClick={onAddToListClick} />
-        <IconButton variant="like" onClick={onLikeClick} />
+        <Tooltip label="Add to My List">
+          <IconButton variant="add" onClick={onAddToListClick} />
+        </Tooltip>
+        <Tooltip label="I love it">
+          <IconButton variant="like" onClick={onLikeClick} />
+        </Tooltip>
       </div>
     </div>
   );

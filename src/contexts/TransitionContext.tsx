@@ -8,7 +8,7 @@ import {
   useEffect,
   useRef,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 interface TransitionContextType {
   isTransitioning: boolean;
@@ -22,6 +22,14 @@ const TransitionContext = createContext<TransitionContextType | undefined>(
   undefined,
 );
 
+function pathnameFromAppUrl(url: string): string {
+  if (url.startsWith("/")) {
+    const queryIndex = url.indexOf("?");
+    return queryIndex === -1 ? url : url.slice(0, queryIndex);
+  }
+  return new URL(url).pathname;
+}
+
 export function TransitionProvider({
   children,
 }: {
@@ -31,7 +39,9 @@ export function TransitionProvider({
   const isNavigatingRef = useRef(false);
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingPathRef = useRef<string | null>(null);
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (isTransitioning) {
@@ -41,10 +51,21 @@ export function TransitionProvider({
     }
   }, [isTransitioning]);
 
+  const finishTransition = useCallback(() => {
+    pendingPathRef.current = null;
+    if (settleTimerRef.current) {
+      clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    setIsTransitioning(false);
+    isNavigatingRef.current = false;
+  }, []);
+
   const navigateWithTransition = useCallback(
     (url: string, onBeforeTransition?: () => void) => {
       if (isNavigatingRef.current) return;
       isNavigatingRef.current = true;
+      pendingPathRef.current = pathnameFromAppUrl(url);
 
       if (onBeforeTransition) {
         onBeforeTransition();
@@ -55,13 +76,27 @@ export function TransitionProvider({
       transitionTimerRef.current = setTimeout(() => {
         router.push(url);
         settleTimerRef.current = setTimeout(() => {
-          setIsTransitioning(false);
-          isNavigatingRef.current = false;
-        }, 100);
+          finishTransition();
+        }, 8000);
       }, 500);
     },
-    [router],
+    [router, finishTransition],
   );
+
+  useEffect(() => {
+    const pendingPath = pendingPathRef.current;
+    if (!pendingPath || !isNavigatingRef.current) return;
+    if (pathname !== pendingPath) return;
+
+    if (transitionTimerRef.current) {
+      clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
+
+    settleTimerRef.current = setTimeout(() => {
+      finishTransition();
+    }, 80);
+  }, [pathname, finishTransition]);
 
   useEffect(() => {
     return () => {
@@ -72,6 +107,7 @@ export function TransitionProvider({
         clearTimeout(settleTimerRef.current);
       }
       isNavigatingRef.current = false;
+      pendingPathRef.current = null;
     };
   }, []);
 
@@ -79,7 +115,7 @@ export function TransitionProvider({
     <TransitionContext.Provider
       value={{ isTransitioning, navigateWithTransition }}
     >
-      {/* Page content wrapper with fade effect */}
+      {}
       <div
         className={`transition-opacity duration-500 ${
           isTransitioning ? "opacity-0" : "opacity-100"
@@ -88,7 +124,7 @@ export function TransitionProvider({
         {children}
       </div>
 
-      {/* Black overlay for transition */}
+      {}
       <div
         className={`fixed inset-0 bg-black z-[99999] pointer-events-none transition-opacity duration-500 ${
           isTransitioning ? "opacity-100" : "opacity-0"

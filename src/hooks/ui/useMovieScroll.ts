@@ -11,9 +11,9 @@ export const useMovieScroll = (
 
         let cardWidth = 160;
         if (window.innerWidth >= 1024) {
-          cardWidth = 240; // lg breakpoint
+          cardWidth = 240;
         } else if (window.innerWidth >= 768) {
-          cardWidth = 200; // md breakpoint
+          cardWidth = 200;
         }
 
         const gapWidth = 8;

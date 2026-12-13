@@ -33,7 +33,7 @@ const DialogBanner: React.FC<DialogBannerProps> = ({
 
   const releaseYear = data ? getReleaseYear(data) : "Unknown";
 
-  const isTV = data ? getContentType(data) === "TV" : false;
+  const isTV = data ? getContentType(data) === "Episode" : false;
   const numberOfSeasons = data?.numberOfSeasons || 1;
 
   const casts = data?.casts || [];
@@ -43,13 +43,13 @@ const DialogBanner: React.FC<DialogBannerProps> = ({
 
   return (
     <div className="bg-zinc-900">
-      {/* Banner Section */}
+      {}
       <DialogVideoSection data={data} onClose={onClose} />
 
-      {/* Information Section */}
+      {}
       <div className="relative -mt-px px-4 md:px-16 py-8 bg-zinc-900">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Left Column */}
+          {}
           <DialogInfoSection
             releaseYear={releaseYear}
             isTV={!!isTV}
@@ -60,7 +60,7 @@ const DialogBanner: React.FC<DialogBannerProps> = ({
             movieData={data ?? undefined}
           />
 
-          {/* Right Column - Inline Info */}
+          {}
           <DialogMetadataSection
             casts={casts}
             genres={genres}
@@ -72,7 +72,7 @@ const DialogBanner: React.FC<DialogBannerProps> = ({
           />
         </div>
 
-        {/* Episodes Section - Only for TV Shows */}
+        {}
         {isTV && (
           <DialogEpisodesList
             episodes={mockEpisodes}
@@ -83,7 +83,7 @@ const DialogBanner: React.FC<DialogBannerProps> = ({
           />
         )}
 
-        {/* About Section - Full Width at Bottom */}
+        {}
         <DialogAboutSection
           title={data?.title ?? ""}
           casts={casts}

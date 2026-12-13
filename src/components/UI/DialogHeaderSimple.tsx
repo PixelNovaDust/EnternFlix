@@ -12,7 +12,7 @@ export default function SimpleDialogHeader({
         {title}
       </h2>
 
-      {/* Close Button */}
+      {}
       <button
         onClick={onClose}
         className="text-gray-400 hover:text-white transition-colors p-1.5 sm:p-2 absolute right-4 top-4 sm:right-6 sm:top-6"

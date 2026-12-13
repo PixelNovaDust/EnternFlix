@@ -6,11 +6,12 @@ import { logger } from "@/lib/logger/logger";
 type MovieData = Movie;
 
 export const getContentType = (data: MovieData): string => {
-  if (data?.contentType === "TV") return "TV";
+  if (data?.contentType === "EPISODE") return "Episode";
   if (data?.contentType === "MOVIE") return "Movie";
+  if (data?.contentType === "SCENE") return "Scene";
 
-  if (data?.firstAirDate && data.firstAirDate !== "0001-01-01") return "TV";
-  if (data?.numberOfSeasons && data.numberOfSeasons > 0) return "TV";
+  if (data?.firstAirDate && data.firstAirDate !== "0001-01-01") return "Episode";
+  if (data?.numberOfSeasons && data.numberOfSeasons > 0) return "Episode";
 
   return "Movie";
 };
@@ -32,15 +33,18 @@ export const getGenres = (data: MovieData): string => {
       .join(", ");
   }
   const contentType = getContentType(data);
-  if (contentType === "TV") {
+  if (contentType === "Episode") {
     return "Drama";
+  }
+  if (contentType === "Scene") {
+    return "Scene";
   }
   return "Action";
 };
 
 export const getDuration = (data: MovieData): string => {
   const contentType = getContentType(data);
-  if (contentType === "TV") {
+  if (contentType === "Episode") {
     if (data?.numberOfSeasons) {
       return `${data.numberOfSeasons} Season${data.numberOfSeasons > 1 ? "s" : ""}`;
     }
@@ -54,7 +58,7 @@ export const getDuration = (data: MovieData): string => {
       }
       return `${minutes}m`;
     }
-    return "Movie";
+    return contentType === "Scene" ? "Scene" : "Movie";
   }
 };
 
@@ -65,10 +69,15 @@ export const getReleaseYear = (data: MovieData): string => {
 };
 
 export const getImageUrl = (
-  path: string | null,
+  path: string | null | undefined,
   _size: string = "w500",
 ): string => {
-  if (!path) return "";
+  const trimmed = path?.trim();
+  if (!trimmed) return "";
+
+  if (/^https?:\/\//.test(trimmed)) {
+    return trimmed;
+  }
 
   const base = config.customApi.imageBaseUrl;
   if (!base) {
@@ -76,6 +85,6 @@ export const getImageUrl = (
     return "";
   }
   const cleanBase = base.endsWith("/") ? base : `${base}/`;
-  const cleanPath = path.startsWith("/") ? path.slice(1) : path;
+  const cleanPath = trimmed.startsWith("/") ? trimmed.slice(1) : trimmed;
   return `${cleanBase}${cleanPath}`;
 };

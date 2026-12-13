@@ -1,0 +1,33 @@
+# Development: builds the image from source with buildx and runs it.
+#
+# The build contains no environment-specific values; they are injected from
+# the env file when the container starts, so editing .env.dev only needs
+#   docker compose -f docker-compose.dev.yml up -d
+# (no rebuild). Rebuild only when the source changes (add --build).
+#
+# Usage:
+#   docker compose -f docker-compose.dev.yml up --build -d
+#   ENV_FILE=.env.local docker compose -f docker-compose.dev.yml up -d
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_ENV: dev
+        APP_VERSION: dev-local
+    image: enternflix:dev
+    container_name: enternflix-dev
+    env_file:
+      - ${ENV_FILE:-.env.dev}
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    # Reach a backend running on the host as http://host.docker.internal:8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

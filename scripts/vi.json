@@ -1,0 +1,128 @@
+{
+  "id": "enc_req_bf522d80-f057-44df-be79-3e6941d38373",
+  "contentId": "d8da569b-d193-48a1-a971-e06e26362338",
+  "contentType": "MOVIE",
+  "defaultLanguage": "en",
+  "status": "FINISHED",
+  "version": 3,
+  "upload": {
+    "s3UploadId": "2~x8f9a0b1c2d3e4f5",
+    "rawS3Key": "raw/bf522d80-f057-44df-be79-3e6941d38373/source.mp4",
+    "fileSizeBytes": 8589934592,
+    "fileName": "inception_master.mp4"
+  },
+  "execution": {
+    "workerId": "worker-mac-01",
+    "progressPercent": 100,
+    "retryCount": 0,
+    "lastHeartbeatAt": "2026-08-16T08:08:15Z",
+    "processingTimeSec": 4077
+  },
+  "input": {
+    "videoCodec": "h264",
+    "audioCodec": "aac",
+    "resolution": "1920x1080",
+    "durationSec": 2534,
+    "sourceExtension": "mp4",
+    "hasEmbeddedAudio": true,
+    "hasExternalAudio": false,
+    "hasSubtitles": true
+  },
+  "output": {
+    "baseOutputDir": "movies/d8da569b-d193-48a1-a971-e06e26362338",
+    "masterPlaylist": "movies/d8da569b-d193-48a1-a971-e06e26362338/master.m3u8",
+    "video": {
+      "defaultQuality": "1080p",
+      "qualities": [
+        {
+          "name": "1080p",
+          "resolution": "1920x1080",
+          "bitrateKbps": 5000,
+          "codec": "h264",
+          "chunkCount": 253,
+          "chunksDir": "movies/d8da569b-d193-48a1-a971-e06e26362338/video/1080p",
+          "playlist": "movies/d8da569b-d193-48a1-a971-e06e26362338/video/1080p/index.m3u8"
+        },
+        {
+          "name": "720p",
+          "resolution": "1280x720",
+          "bitrateKbps": 2800,
+          "codec": "h264",
+          "chunkCount": 253,
+          "chunksDir": "movies/d8da569b-d193-48a1-a971-e06e26362338/video/720p",
+          "playlist": "movies/d8da569b-d193-48a1-a971-e06e26362338/video/720p/index.m3u8"
+        }
+      ]
+    },
+    "audio": {
+      "defaultLanguage": "en",
+      "tracks": [
+        {
+          "id": "aud_en_default",
+          "language": "en",
+          "label": "English",
+          "isDefault": true,
+          "codec": "aac",
+          "bitrateKbps": 192,
+          "channels": "2.0",
+          "playlist": "movies/d8da569b-d193-48a1-a971-e06e26362338/audio/en/index.m3u8"
+        }
+      ]
+    },
+    "subtitles": {
+      "defaultLanguage": "en",
+      "tracks": [
+        {
+          "id": "sub_en_default",
+          "language": "en",
+          "label": "English",
+          "format": "vtt",
+          "isDefault": true,
+          "isForced": false,
+          "path": "movies/d8da569b-d193-48a1-a971-e06e26362338/subtitles/en/sub_en.vtt"
+        }
+      ]
+    },
+    "thumbnails": {
+      "count": 2,
+      "dir": "movies/d8da569b-d193-48a1-a971-e06e26362338/thumbnails",
+      "items": [
+        {
+          "id": "thumb_1",
+          "path": "movies/d8da569b-d193-48a1-a971-e06e26362338/thumbnails/thumb_01_1280_720.jpg",
+          "width": 1280,
+          "height": 720,
+          "timestampSec": 120,
+          "isPrimary": true
+        },
+        {
+          "id": "thumb_2",
+          "path": "movies/d8da569b-d193-48a1-a971-e06e26362338/thumbnails/thumb_02_1280_720.jpg",
+          "width": 1280,
+          "height": 720,
+          "timestampSec": 640,
+          "isPrimary": false
+        }
+      ]
+    },
+    "sprite": {
+      "image": "movies/d8da569b-d193-48a1-a971-e06e26362338/sprite/sprite.jpg",
+      "vtt": "movies/d8da569b-d193-48a1-a971-e06e26362338/sprite/sprite.vtt"
+    },
+    "preview": {
+      "durationSec": 30,
+      "path": "movies/d8da569b-d193-48a1-a971-e06e26362338/preview/preview.mp4"
+    }
+  },
+  "errors": [],
+  "warnings": [],
+  "audit": {
+    "createdBy": "admin_101",
+    "updatedBy": "worker-mac-01",
+    "createdAt": "2026-08-16T07:00:19Z",
+    "updatedAt": "2026-08-16T08:08:18Z",
+    "startedAt": "2026-08-16T07:00:21Z",
+    "completedAt": "2026-08-16T08:08:18Z",
+    "failedAt": null
+  }
+}

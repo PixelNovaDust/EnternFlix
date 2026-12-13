@@ -24,7 +24,7 @@ EnternFlix has three distinct state categories. Mixing them is the most common s
 }
 ```
 
-Single-resource hooks (`useTitle`, `usePerson`, `usePersonMovies`, `usePlayback`) override to `staleTime: 5m`, `gcTime: 10m`, `retry: 2`.
+Single-resource hooks (`useTitle`, `usePerson`, `usePlayback`) override to `staleTime: 5m`, `gcTime: 10m`, `retry: 2`.
 
 ### Query Keys
 
@@ -127,7 +127,6 @@ For pages where the user can share or bookmark a view, the URL is the source of 
 
 - `/search?q=...` — query string drives `useSearch`.
 - `/watch?id=...&type=...` — drives `usePlayback` and `useTitle`.
-- `/browse/genre/[id]` — path param drives `useDiscoverByAttribute`.
 
 Components read these via `useSearchParams` / route props and pass them into hooks. Do not duplicate URL state in `useState`.
 

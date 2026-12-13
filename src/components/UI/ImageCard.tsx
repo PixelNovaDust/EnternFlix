@@ -34,7 +34,7 @@ export default function ImageCard({
             alt={alt}
             fill
             sizes="(max-width: 768px) 96px, 128px"
-            className={`object-cover ${shape === "square" ? "brightness-0 invert" : ""}`}
+            className={`object-cover object-center ${shape === "square" ? "brightness-0 invert" : ""}`}
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-zinc-700 text-white text-sm">

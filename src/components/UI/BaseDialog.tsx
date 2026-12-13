@@ -30,34 +30,28 @@ export default function BaseDialog({
     setIsClosing(true);
     document.body.style.overflow = "unset";
     resumeBanner();
+
+    onClose();
     setTimeout(() => {
       setShouldRender(false);
-      onClose();
     }, 500);
   }, [resumeBanner, onClose]);
 
   const handleBack = useCallback(() => {
-    if (onBack) {
-      setIsEntering(false);
-      setIsClosing(true);
-      document.body.style.overflow = "unset";
-      resumeBanner();
-      setTimeout(() => {
-        setShouldRender(false);
-        onBack();
-      }, 500);
-    }
+    if (!onBack) return;
+    setIsEntering(false);
+    setIsClosing(true);
+    document.body.style.overflow = "unset";
+    resumeBanner();
+    onBack();
+    setTimeout(() => {
+      setShouldRender(false);
+    }, 500);
   }, [onBack, resumeBanner]);
 
   useEffect(() => {
     if (isOpen) {
-      // Animation lifecycle: `shouldRender` and `isEntering`/`isClosing` mirror
-      // the open/close transition driven by the `isOpen` prop. They cannot be
-      // pure derivations because the closing phase must persist after `isOpen`
-      // flips to false (so the exit animation can play before unmount). This
-      // is a synchronization-with-an-external-system pattern (the DOM body
-      // overflow + the banner controller).
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+
       setShouldRender(true);
       setIsClosing(false);
       document.body.style.overflow = "hidden";

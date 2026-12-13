@@ -1,6 +1,5 @@
 import { ReactNode, ButtonHTMLAttributes } from "react";
-import { Movie } from "./movie";
-import { SearchPersonResult } from "./movie";
+import type { Movie, PersonListItem } from "./movie";
 import { DialogState } from "@/hooks/ui/useDialogManager";
 
 export interface MovieCardProps {
@@ -48,7 +47,7 @@ export interface IconProps {
 
 export interface WatchPageContentProps {
   contentId: string;
-  contentType: "movie" | "tv";
+  contentType: "movie" | "tv" | "scene";
   seasonId?: string | null;
   episodeId?: string | null;
 }
@@ -92,6 +91,9 @@ export interface MovieCardHoverOverlayProps {
   backdropUrl: string | null;
   positionClass: string;
   viewportPosition?: "left" | "right" | "center";
+  /** When true (card hovered, md+), preview media may load. */
+  previewActive?: boolean;
+  isPreviewOpen?: boolean;
   data: Movie;
   navigateToTitle: () => void;
   handleKeyPress: (event: React.KeyboardEvent, action: () => void) => void;
@@ -101,7 +103,7 @@ export interface MovieCardHoverOverlayProps {
 export interface MovieCardActionButtonsProps {
   contentId: string;
   title: string;
-  contentType?: "MOVIE" | "TV" | "PERSON";
+  contentType?: import("@/constants/contentTypes").SbpContentType;
   onAddClick: () => void;
   onLikeClick: () => void;
   onInfoClick: () => void;
@@ -114,8 +116,6 @@ export interface MovieCardMetadataProps {
   contentType: string;
   duration: string;
   genres: string;
-  onTitleClick: () => void;
-  handleKeyPress: (event: React.KeyboardEvent, action: () => void) => void;
   data?: Movie;
 }
 
@@ -141,11 +141,13 @@ export interface BannerControlsProps {
 export interface BannerContentProps {
   title: string;
   description: string;
-  movieId: number | string;
-  contentType?: "MOVIE" | "TV" | "PERSON";
+  movieId?: number | string;
+  contentType?: import("@/constants/contentTypes").SbpContentType;
   contentRating?: string;
-  onMoreInfoClick: () => void;
+  onMoreInfoClick?: () => void;
   showDescription?: boolean;
+  showActions?: boolean;
+  placement?: "home" | "category";
 }
 
 export interface ExploreDialogProps {
@@ -209,7 +211,7 @@ export interface SearchHeroProps {
 export interface SearchResultsProps {
   debouncedQuery: string;
   searchRes: Movie[];
-  peopleRes: SearchPersonResult[];
+  peopleRes: PersonListItem[];
   contentCount?: number;
   peopleCount?: number;
   selectedMode?: "content" | "people";
@@ -228,13 +230,6 @@ export interface CategoryPageContentProps {
   description: string;
   category: string;
   movieLists: MovieListItem[];
-}
-
-export interface GenresDropdownProps {
-  genres: import("./navbar").NavbarGenre[];
-  isOpen: boolean;
-  onToggle: () => void;
-  onGenreClick: (genre: import("./navbar").NavbarGenre) => void;
 }
 
 export interface ViewModeToggleProps {
@@ -310,16 +305,12 @@ export interface TitleDialogProps {
   isOpen: boolean;
   titleId: string;
   onClose: () => void;
+  onBack?: () => void;
   onMovieChange?: (movieId: string) => void;
   onOpenCastDialog?: (
     castId: string,
     castName: string,
     backdropUrl?: string,
-    zIndex?: number,
-  ) => void;
-  onOpenDiscoverDialog?: (
-    attributeId: string,
-    attributeName: string,
     zIndex?: number,
   ) => void;
 }
@@ -357,11 +348,6 @@ export interface DialogRendererProps {
     backdropUrl?: string,
     zIndex?: number,
   ) => void;
-  onOpenDiscoverDialog?: (
-    attributeId: string,
-    attributeName: string,
-    zIndex?: number,
-  ) => void;
 }
 
 export interface FavoritesBannerProps {
@@ -387,7 +373,6 @@ export interface CastDialogProps {
   castName: string;
   onClose: () => void;
   onBack?: () => void;
-  onMovieClick: (movieId: number | string) => void;
   backdropUrl?: string;
   zIndex?: number;
 }
@@ -395,19 +380,10 @@ export interface CastDialogProps {
 export interface InfoDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  children: ReactNode;
+  onBack?: () => void;
+  children: BaseDialogProps["children"];
   zIndex?: number;
   ariaLabel?: string;
-}
-
-export interface DiscoverDialogProps {
-  isOpen: boolean;
-  attributeId: string;
-  attributeName: string;
-  onClose: () => void;
-  onBack?: () => void;
-  onMovieClick: (movieId: number | string) => void;
-  zIndex?: number;
 }
 
 export interface BaseDialogProps {
@@ -424,9 +400,9 @@ export interface BaseDialogProps {
   className?: string;
   overlayClassName?: string;
   contentAlignment?: "start" | "center";
-  /** Accessible name for the dialog (used as aria-label). */
+
   ariaLabel?: string;
-  /** ID of the element that labels the dialog (used as aria-labelledby). */
+
   ariaLabelledBy?: string;
 }
 

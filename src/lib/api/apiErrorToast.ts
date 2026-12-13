@@ -43,6 +43,10 @@ export const STATUS_TOAST_MAP: Record<number, ToastEntry> = {
     title: "Server Error",
     description: "Something went wrong on our end. Please try again.",
   },
+  502: {
+    title: "Bad Gateway",
+    description: "The server is temporarily unreachable. Please try again.",
+  },
   503: {
     title: "Service Unavailable",
     description: "The service is temporarily down. Please try again later.",

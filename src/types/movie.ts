@@ -1,3 +1,7 @@
+
+import type { SbpContentType } from "@/constants/contentTypes";
+import type { ContentRating } from "@/constants/contentRating";
+
 export interface Genre {
   id: string;
   name: string;
@@ -24,7 +28,13 @@ export interface Audit {
   isDeleted: boolean;
 }
 
-export type AssetType = "TRAILER" | "TEASER" | "CLIP" | "PROMO" | "BTS";
+export type AssetType =
+  | "TRAILER"
+  | "TEASER"
+  | "CLIP"
+  | "PREVIEW"
+  | "PROMO"
+  | "BTS";
 
 export interface AssetKey {
   id: string;
@@ -38,18 +48,20 @@ export interface Asset {
 
 export interface Movie {
   id: string;
+  slug?: string;
   title?: string;
   overview?: string;
   backdropPath: string | null;
+  assetUrl?: string;
   releaseDate?: string;
   firstAirDate?: string;
   adult?: boolean;
-  contentRating?: "18_PLUS" | "21_PLUS";
+  contentRating?: ContentRating | string;
   originalLanguage?: string;
   genres?: Genre[];
   casts?: Cast[];
   tags?: Tag[];
-  contentType?: "MOVIE" | "TV" | "PERSON";
+  contentType?: SbpContentType;
   originCountry?: string[];
   moodTags?: Tag[];
   assets?: Asset[];
@@ -60,7 +72,6 @@ export interface Movie {
 
   runtime?: number;
 
-  status?: string;
   tagline?: string;
   studios?: Studio[];
   stats?: {
@@ -74,11 +85,10 @@ export interface Movie {
 
 export interface Person {
   id: string;
-  contentType: "PERSON";
+  slug: string;
   name: string;
-  legalName?: string;
-  roles: string[];
   stageName?: string;
+  legalName?: string;
   bio?: string;
   birthDate?: string;
   birthPlace?: string;
@@ -87,11 +97,12 @@ export interface Person {
   height?: number;
   weight?: number;
   verified: boolean;
-  active: boolean;
   debutYear?: number;
   careerStatus?: string;
-  profilePath?: string;
-  backdropPath?: string;
+  retiredYear?: number | null;
+  lastActiveYear?: number;
+  profile?: string | null;
+  backdrop?: string | null;
   aliases?: string[];
   measurements?: {
     bust?: number;
@@ -102,48 +113,48 @@ export interface Person {
     eyeColor?: string;
     hairColor?: string;
   };
+  categories?: string[];
+  tags?: string[];
+  specialties?: string[];
+  roles?: string[];
   career?: {
     startYear?: number;
     previousProfession?: string;
+    details?: string;
+    highlights?: string[];
     knownFor?: string[];
+    featuredContent?: string[];
   };
   socialPresence?: Array<{
-    platformId: string;
-    platform: string;
+
+    platformId?: number | string;
+    platformSlug: string;
     username: string;
     verified: boolean;
     available: boolean;
   }>;
-  stats?: {
-    totalProductions?: number | null;
-    totalViews?: number | null;
-    subscriberCount?: number | null;
-    followersCount?: number | null;
-    averageRating?: number | null;
-  };
-  sourceMetadata?: {
-    confidenceScore?: number;
-    sources?: string[];
-    notes?: string;
-  };
-  tags?: Tag[];
-  categories?: Tag[];
-  specialties?: Tag[];
+}
+
+export interface PersonListItem {
+  id: string;
+  slug: string;
+  name: string;
+  verified: boolean;
+  profile?: string | null;
+}
+
+export type PersonsSearchPagination = import("@/types/api").PaginationMeta;
+
+export interface PersonsSearchPage {
+  results: PersonListItem[];
+  pagination: PersonsSearchPagination;
+  requestedPage: number;
 }
 
 export interface SearchWarning {
   scope: string;
   code: string;
   message: string;
-}
-
-export interface SearchPersonResult {
-  id: string;
-  contentType: "PERSON";
-  name: string;
-  stageName?: string;
-  profilePath?: string;
-  backdropPath?: string;
 }
 
 export interface SearchContentBucket {
@@ -153,34 +164,21 @@ export interface SearchContentBucket {
   pageSize: number;
 }
 
-export interface SearchPeopleBucket {
-  results: SearchPersonResult[];
-  count: number;
-  page: number;
-  pageSize: number;
-}
-
 export interface SearchResponseData {
   content: SearchContentBucket;
-  people: SearchPeopleBucket;
   warnings?: SearchWarning[];
 }
 
-export interface ContentAttribute {
+export interface ContentBanner {
   id: string;
-  name: string;
-  attributeType: string[];
-  contentType: "MOVIE" | "TV" | "ALL";
-  active: boolean;
+  slug?: string;
+  backdropUrl: string;
+  overview: string;
+  title: string;
+  contentRating?: string;
+  contentType?: SbpContentType;
+  assets?: Asset[];
 }
 
-export type MoviesResponse = import("@/types/api").ApiResponse<
-  import("@/types/api").PagedData<Movie>
->;
-export type MovieResponse = import("@/types/api").ApiResponse<Movie>;
-export type PersonResponse = import("@/types/api").ApiResponse<Person>;
 export type SearchResponse =
   import("@/types/api").ApiResponse<SearchResponseData>;
-export type AttributesResponse = import("@/types/api").ApiResponse<
-  import("@/types/api").PagedData<ContentAttribute>
->;

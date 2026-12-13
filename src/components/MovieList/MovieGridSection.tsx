@@ -1,58 +1,85 @@
 "use client";
 
-import { useMemo, memo } from "react";
+import { useMemo, memo, useState, useCallback } from "react";
 import { HOOK_MAP } from "@/constants/hookMap";
 import MovieGrid from "@/components/UI/MovieGrid";
-import { useDialogManager } from "@/hooks/ui/useDialogManager";
-import { DynamicDialogRenderer as DialogRenderer } from "@/utils/dynamicImports";
+import { DynamicMovieListHeader as MovieListHeader } from "@/utils/dynamicImports";
+import { getDiscoverExploreParams } from "@/services/content/exploreContent";
+import type { Movie } from "@/types/movie";
 
 interface MovieGridSectionProps {
   title: string;
   hookName: string;
+  onMovieClick: (movieId: number | string) => void;
+  onExplore: (
+    title: string,
+    movies: Movie[],
+    discoverType?: string,
+    discoverContent?: string,
+    isPaginationEnabled?: boolean,
+  ) => void;
 }
 
-function MovieGridSection({ title, hookName }: MovieGridSectionProps) {
+function MovieGridSection({
+  title,
+  hookName,
+  onMovieClick,
+  onExplore,
+}: MovieGridSectionProps) {
   const useHook = HOOK_MAP[hookName];
-  const { data: response, isLoading } = useHook?.() || {};
-  const {
-    dialogStack,
-    hasBackNavigation,
-    openInfoDialog,
-    openCastDialog,
-    goBack,
-    closeDialog,
-  } = useDialogManager();
+  const { data: response, isLoading, isFetching } = useHook?.() || {};
+  const [showExploreButton, setShowExploreButton] = useState(false);
 
   const movies = useMemo(() => response?.results || [], [response?.results]);
 
-  const handleMovieClick = (movieId: number | string) => {
-    openInfoDialog(movieId.toString(), 10000);
-  };
+  const showLoadingState = Boolean(isLoading) && movies.length === 0;
+
+  const handleTitleHoverEnter = useCallback(() => {
+    setShowExploreButton(true);
+  }, []);
+
+  const handleTitleHoverLeave = useCallback(() => {
+    setShowExploreButton(false);
+  }, []);
+
+  const handleExploreClick = useCallback(() => {
+    const discoverParams = getDiscoverExploreParams(hookName);
+    if (discoverParams) {
+      onExplore(
+        title,
+        movies,
+        discoverParams.type,
+        discoverParams.content,
+        true,
+      );
+      return;
+    }
+
+    onExplore(title, movies);
+  }, [onExplore, title, movies, hookName]);
 
   if (!useHook) return null;
+  if (!showLoadingState && !isFetching && movies.length === 0) return null;
 
   return (
     <div className="space-y-3">
       <div className="px-4 sm:px-8 md:px-12 lg:px-16">
-        <h2 className="text-white text-base sm:text-lg md:text-xl lg:text-2xl font-medium">
-          {title}
-        </h2>
+        <MovieListHeader
+          title={title}
+          showExploreButton={showExploreButton}
+          onExploreClick={handleExploreClick}
+          onTitleHover={{
+            onEnter: handleTitleHoverEnter,
+            onLeave: handleTitleHoverLeave,
+          }}
+        />
       </div>
       <MovieGrid
         movies={movies}
-        onMovieClick={handleMovieClick}
-        isLoading={isLoading}
+        onMovieClick={onMovieClick}
+        isLoading={showLoadingState}
         columns={6}
         eagerLoadCount={6}
-      />
-      <DialogRenderer
-        dialogStack={dialogStack}
-        hasBackNavigation={hasBackNavigation}
-        onClose={closeDialog}
-        onBack={goBack}
-        onMovieClick={handleMovieClick}
-        onInfoDialogOpen={handleMovieClick}
-        onOpenCastDialog={openCastDialog}
       />
     </div>
   );

@@ -84,10 +84,7 @@ describe("axios interceptors", () => {
 
       await expect(rejected(makeError(503, "/boom"))).rejects.toBeDefined();
       expect(loggerMock.error).toHaveBeenCalledWith(
-        "[API] server error",
-        503,
-        "/boom",
-        expect.any(String),
+        "[API] Something went wrong on our side. Please try again later.",
       );
     });
 
@@ -150,8 +147,7 @@ describe("axios interceptors", () => {
       err.message = "network down";
       await expect(rejected(err)).rejects.toBe(err);
       expect(loggerMock.error).toHaveBeenCalledWith(
-        "[axios] request error",
-        "network down",
+        "[axios] The request could not be completed. Please try again.",
       );
     });
   });

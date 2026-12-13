@@ -11,7 +11,8 @@ import { siteConfig } from "@/config/site";
 
 interface DiscoverPageData {
   items: Movie[];
-  nextCursor?: string;
+  page: number;
+  hasNext: boolean;
   count: number;
 }
 
@@ -43,7 +44,6 @@ export default function ExploreDialog({
     };
   }, [isOpen, title]);
 
-  // Use infinite query for paginated results if enabled
   const {
     data: paginatedData,
     fetchNextPage,
@@ -53,16 +53,15 @@ export default function ExploreDialog({
   } = useInfiniteDiscover(
     discoverType || "latest",
     discoverContent,
-    isPaginationEnabled && isOpen,
+
+    isPaginationEnabled,
   );
 
-  // Flatten paginated data into a single array
   const allMovies = useMemo(() => {
     if (!isPaginationEnabled) {
       return initialMovies;
     }
 
-    // Safely extract pages - handle undefined paginatedData
     if (
       !paginatedData ||
       typeof paginatedData !== "object" ||
@@ -85,7 +84,6 @@ export default function ExploreDialog({
     });
   }, [paginatedData, initialMovies, isPaginationEnabled]);
 
-  // Intersection Observer for infinite scroll
   useEffect(() => {
     const element = loadMoreRef.current;
     if (
@@ -137,21 +135,33 @@ export default function ExploreDialog({
       onClose={onClose}
       zIndex={zIndex}
       ariaLabel={`${title} collection`}
-      className="w-[95vw] sm:w-[90vw] md:w-[85vw] lg:w-[75vw] max-w-[1200px] min-h-[90vh]"
+      contentAlignment="start"
+      className="w-[98vw] sm:w-[96vw] md:w-[94vw] lg:w-[92vw] xl:w-[90vw] max-w-[1600px] relative min-h-[90vh]"
     >
       {({ handleClose }) => (
         <div className="relative flex flex-col">
           <DialogHeader title={title} onClose={handleClose} variant="default" />
-          <div>
+          <div className="px-6 sm:px-10 md:px-14 lg:px-16 xl:px-20">
             <MovieGrid
               movies={allMovies}
               onMovieClick={onMovieClick}
               columns={4}
+              fullWidth
               disableHover={true}
               disableAnimation={true}
+              isLoading={
+                isPaginationEnabled &&
+                isPaginationLoading &&
+                allMovies.length === 0
+              }
             />
             {isPaginationEnabled && hasNextPage && (
-              <div ref={loadMoreRef} className="h-px" aria-hidden="true" />
+              <div ref={loadMoreRef} className="h-10" aria-hidden="true" />
+            )}
+            {isPaginationEnabled && isFetchingNextPage && (
+              <p className="pb-6 text-center text-sm text-zinc-400">
+                Loading more...
+              </p>
             )}
           </div>
         </div>

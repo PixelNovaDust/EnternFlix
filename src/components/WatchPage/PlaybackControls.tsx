@@ -17,6 +17,7 @@ interface PlaybackControlsProps {
   showControls: boolean;
   activeControl: string | null;
   title?: string;
+  bufferedPercent?: number;
   onPlayPause: () => void;
   onSeek: (time: number) => void;
   onForward: () => void;
@@ -37,6 +38,7 @@ export default function PlaybackControls({
   showControls,
   activeControl,
   title,
+  bufferedPercent = 0,
   onPlayPause,
   onSeek,
   onForward,
@@ -53,7 +55,11 @@ export default function PlaybackControls({
   }>({ leftPercent: 0, time: 0, visible: false });
 
   const currentProgress =
-    duration > 0 ? Math.round((currentTime / duration) * 100) : 0;
+    duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const loadedProgress = Math.max(
+    currentProgress,
+    Math.min(100, bufferedPercent),
+  );
   const ariaValueMax = duration > 0 ? Math.floor(duration) : 0;
   const ariaValueNow = Math.floor(currentTime);
 
@@ -87,24 +93,32 @@ export default function PlaybackControls({
 
   return (
     <div
-      className={`absolute bottom-0 left-0 right-0 p-3 sm:p-4 md:p-6 lg:p-8 z-20 transition-opacity duration-300 ${
+      className={`absolute bottom-0 left-0 right-0 z-20 transition-opacity duration-300 ${
         showControls ? "opacity-100" : "opacity-0"
-      } ${isFullscreen ? "max-md:p-4" : ""}`}
+      }`}
     >
-      {/* Progress bar with timestamp */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/35 to-transparent"
+      />
+      <div
+        className={`relative p-3 sm:p-4 md:p-6 lg:p-8 ${isFullscreen ? "max-md:p-4" : ""}`}
+      >
       <div className="flex items-center gap-3 mb-4">
         <div
-          className={`relative flex-1 bg-white/20 rounded-full cursor-pointer group ${
-            isFullscreen ? "h-1.5" : "h-1"
-          }`}
+          className="relative flex-1 py-2.5 -my-2.5 cursor-pointer group"
           onClick={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
+            const track = e.currentTarget.querySelector("[data-progress-track]");
+            if (!track) return;
+            const rect = track.getBoundingClientRect();
             const pos = (e.clientX - rect.left) / rect.width;
             onSeek(pos * duration);
           }}
           onMouseMove={(e) => {
             if (duration <= 0) return;
-            const rect = e.currentTarget.getBoundingClientRect();
+            const track = e.currentTarget.querySelector("[data-progress-track]");
+            if (!track) return;
+            const rect = track.getBoundingClientRect();
             const rawPos = (e.clientX - rect.left) / rect.width;
             const clampedPos = Math.max(0, Math.min(1, rawPos));
             setHoverProgress({
@@ -116,39 +130,54 @@ export default function PlaybackControls({
           onMouseLeave={() => {
             setHoverProgress((prev) => ({ ...prev, visible: false }));
           }}
-          role="slider"
-          tabIndex={0}
-          aria-label="Playback progress"
-          aria-valuemin={0}
-          aria-valuemax={ariaValueMax}
-          aria-valuenow={ariaValueNow}
-          aria-valuetext={`${formatTime(currentTime)} elapsed of ${duration > 0 ? formatTime(duration) : "00:00"}`}
-          aria-describedby="playback-progress-help"
-          onKeyDown={handleProgressKeyDown}
         >
           {hoverProgress.visible && duration > 0 && (
             <div
               role="tooltip"
-              className="absolute bottom-full pb-2 pointer-events-none select-none z-30"
-              style={{
-                left: `${hoverProgress.leftPercent}%`,
-                transform: "translateX(-50%)",
-              }}
+              className="absolute bottom-full left-0 right-0 pointer-events-none select-none z-30 h-0"
+              aria-hidden
             >
-              <div className="relative bg-zinc-200 text-zinc-900 text-[10px] sm:text-xs md:text-sm font-semibold rounded px-2 sm:px-2.5 py-0.5 sm:py-1 whitespace-nowrap shadow-md">
-                {formatTime(hoverProgress.time)}
-                <span className="absolute w-2 h-2 bg-zinc-200 rotate-45 top-full left-1/2 -translate-x-1/2 -translate-y-1/2" />
+              <div
+                className="absolute bottom-2 -translate-x-1/2"
+                style={{ left: `${hoverProgress.leftPercent}%` }}
+              >
+                <div className="relative bg-zinc-200 text-zinc-900 text-xs font-semibold rounded px-2 py-0.5 whitespace-nowrap shadow-md">
+                  {formatTime(hoverProgress.time)}
+                  <span className="absolute w-2 h-2 bg-zinc-200 rotate-45 top-full left-1/2 -translate-x-1/2 -translate-y-1/2" />
+                </div>
               </div>
             </div>
           )}
 
           <div
-            className="h-full bg-white rounded-full relative transition-all duration-150 progress-fill"
-            style={
-              { "--progress-width": `${currentProgress}%` } as CSSProperties
-            }
+            data-progress-track
+            role="slider"
+            tabIndex={0}
+            aria-label="Playback progress"
+            aria-valuemin={0}
+            aria-valuemax={ariaValueMax}
+            aria-valuenow={ariaValueNow}
+            aria-valuetext={`${formatTime(currentTime)} elapsed of ${duration > 0 ? formatTime(duration) : "00:00"}`}
+            aria-describedby="playback-progress-help"
+            onKeyDown={handleProgressKeyDown}
+            className={`relative w-full overflow-hidden bg-white/15 rounded-full ${
+              isFullscreen ? "h-1.5" : "h-1"
+            }`}
           >
-            <div className="absolute right-0 top-1/2 transform translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity" />
+            <div
+              className="absolute inset-y-0 left-0 bg-white/50 rounded-full transition-all duration-150 progress-fill"
+              style={
+                { "--progress-width": `${loadedProgress}%` } as CSSProperties
+              }
+            />
+            <div
+              className="absolute inset-y-0 left-0 bg-red-600 rounded-full transition-all duration-150 progress-fill z-[1]"
+              style={
+                { "--progress-width": `${currentProgress}%` } as CSSProperties
+              }
+            >
+              <div className="absolute right-0 top-1/2 w-3 h-3 bg-red-600 rounded-full opacity-0 group-hover:opacity-100 transition-opacity translate-x-1/2 -translate-y-1/2" />
+            </div>
           </div>
         </div>
 
@@ -157,7 +186,7 @@ export default function PlaybackControls({
           seconds.
         </span>
 
-        {/* Remaining time */}
+        {}
         <span className="text-white text-sm font-medium whitespace-nowrap">
           {duration > 0 ? `-${formatTime(duration - currentTime)}` : "--:--"}
         </span>
@@ -165,7 +194,7 @@ export default function PlaybackControls({
 
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
-          {/* Play/Pause Button */}
+          {}
           <ControlButton
             onClick={() => {
               onTriggerFeedback("play");
@@ -180,7 +209,7 @@ export default function PlaybackControls({
             <PlayPauseIcon isPlaying={isPlaying} />
           </ControlButton>
 
-          {/* Backward Button */}
+          {}
           <ControlButton
             onClick={() => {
               onTriggerFeedback("backward");
@@ -195,7 +224,7 @@ export default function PlaybackControls({
             <BackwardIcon />
           </ControlButton>
 
-          {/* Forward Button */}
+          {}
           <ControlButton
             onClick={() => {
               onTriggerFeedback("forward");
@@ -210,7 +239,7 @@ export default function PlaybackControls({
             <ForwardIcon />
           </ControlButton>
 
-          {/* Volume Control */}
+          {}
           <VolumeControl
             volume={volume}
             isMuted={isMuted}
@@ -226,16 +255,16 @@ export default function PlaybackControls({
           />
         </div>
 
-        {/* Title in the center */}
+        {}
         {title && (
           <div className="absolute left-1/2 transform -translate-x-1/2">
-            <h2 className="text-white text-lg md:text-xl font-semibold whitespace-nowrap">
+            <h2 className="text-white text-sm sm:text-base md:text-lg font-light whitespace-nowrap">
               {title}
             </h2>
           </div>
         )}
 
-        {/* Fullscreen Button */}
+        {}
         <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
           <ControlButton
             onClick={() => {
@@ -251,6 +280,7 @@ export default function PlaybackControls({
             <FullscreenIcon isFullscreen={isFullscreen} />
           </ControlButton>
         </div>
+      </div>
       </div>
     </div>
   );

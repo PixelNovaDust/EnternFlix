@@ -7,7 +7,7 @@ interface CreatePageMetadataOptions {
   path?: string;
   keywords?: string[];
   noIndex?: boolean;
-  /** Override the default OG/Twitter image. Absolute or site-relative path. */
+
   image?: string;
 }
 
@@ -18,7 +18,7 @@ function buildDocumentTitle(title: string) {
 function resolveImageUrl(image?: string) {
   const target = image ?? siteConfig.ogImage;
   if (!target) return undefined;
-  if (/^https?:\/\//i.test(target)) return target;
+  if (/^https?:\/\//.test(target)) return target;
   return getAbsoluteUrl(target);
 }
 

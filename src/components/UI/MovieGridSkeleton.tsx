@@ -1,9 +1,11 @@
+import { CARD_PLACEHOLDER_BG } from "@/components/UI/RemoteImage";
+
 const SKELETON_COUNT = 5;
 
 const GRID_COLS: Record<number, string> = {
   2: "grid-cols-1 sm:grid-cols-2",
   3: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3",
-  4: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
+  4: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4",
   5: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
   6: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-6",
 };
@@ -33,7 +35,7 @@ export default function MovieGridSkeleton({
         {Array.from({ length: SKELETON_COUNT }).map((_, index) => (
           <div
             key={index}
-            className="w-full aspect-video rounded bg-zinc-800/40 animate-pulse"
+            className={`w-full aspect-video rounded ${CARD_PLACEHOLDER_BG} animate-pulse`}
           />
         ))}
       </div>

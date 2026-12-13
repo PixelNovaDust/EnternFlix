@@ -64,8 +64,7 @@ app/
     │   ├── popular/page.tsx
     │   ├── trending/page.tsx
     │   ├── movies/page.tsx
-    │   ├── tv-shows/page.tsx
-    │   └── genre/[id]/page.tsx
+    │   └── tv-shows/page.tsx
     ├── search/page.tsx
     └── watch/page.tsx
 ```

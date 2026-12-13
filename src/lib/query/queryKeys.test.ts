@@ -3,18 +3,13 @@ import { queryKeys } from "./queryKeys";
 
 describe("queryKeys", () => {
   it("exposes stable static keys", () => {
-    expect(queryKeys.trending).toEqual(["trending"]);
-    expect(queryKeys.randomContent).toEqual(["random", "content"]);
+    expect(queryKeys.taxonomies).toEqual(["taxonomies"]);
   });
 
   it("derives parameterized keys", () => {
     expect(queryKeys.title("42")).toEqual(["title", "42"]);
     expect(queryKeys.person("p1")).toEqual(["person", "p1"]);
-    expect(queryKeys.personMovies("p1", "movie")).toEqual([
-      "personMovies",
-      "p1",
-      "movie",
-    ]);
+    expect(queryKeys.socialPlatform("1")).toEqual(["socialPlatform", "1"]);
     expect(queryKeys.playback("movie", "id")).toEqual([
       "playback",
       "movie",
@@ -29,16 +24,16 @@ describe("queryKeys", () => {
       "tv",
       "popular",
     ]);
+    expect(queryKeys.personsSearch("jane", "latest", "desc")).toEqual([
+      "personsSearch",
+      "jane",
+      "latest",
+      "desc",
+    ]);
     expect(queryKeys.discover("movie", "popular")).toEqual([
       "discover",
       "movie",
       "popular",
-    ]);
-    expect(queryKeys.discoverByAttribute("g1", "movie")).toEqual([
-      "discover",
-      "attribute",
-      "g1",
-      "movie",
     ]);
     expect(queryKeys.discoverInfinite("latest", "all")).toEqual([
       "discoverInfinite",
@@ -52,24 +47,7 @@ describe("queryKeys", () => {
       "movie",
       "alpha_asc",
     ]);
-    expect(queryKeys.discoverByAttributeInfinite("g1", "movie")).toEqual([
-      "discoverByAttributeInfinite",
-      "g1",
-      "movie",
-      "",
-    ]);
-    expect(queryKeys.attributesGenres("movie")).toEqual([
-      "attributes",
-      "genres",
-      "movie",
-    ]);
     expect(queryKeys.banner("movie")).toEqual(["banner", "movie"]);
-    expect(queryKeys.customContent("home")).toEqual([
-      "custom",
-      "content",
-      "home",
-    ]);
-    expect(queryKeys.customMovie("id")).toEqual(["custom", "movie", "id"]);
-    expect(queryKeys.genres("movie")).toEqual(["genres", "movie"]);
+    expect(queryKeys.taxonomies).toEqual(["taxonomies"]);
   });
 });

@@ -1,6 +1,7 @@
 import { useRef, useState, useCallback } from "react";
 import { VIDEO_CONTROLS } from "@/constants/video";
 import { clampVolume } from "@/utils/videoHelpers";
+import { safePlay } from "@/utils/videoPlayback";
 
 export function useVideoControls() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -10,30 +11,44 @@ export function useVideoControls() {
   const handlePlayPause = useCallback(() => {
     if (videoRef.current) {
       if (videoRef.current.paused) {
-        videoRef.current.play();
+        void safePlay(videoRef.current);
       } else {
         videoRef.current.pause();
       }
     }
   }, []);
 
-  const handleSeek = useCallback((time: number) => {
-    if (videoRef.current) {
-      videoRef.current.currentTime = time;
+  const seekTo = useCallback((rawTime: number) => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(rawTime)) return;
+    const maxTime =
+      Number.isFinite(video.duration) && video.duration > 0
+        ? video.duration
+        : rawTime;
+    const target = Math.max(0, Math.min(rawTime, maxTime - 0.1));
+    if (typeof video.fastSeek === "function") {
+      video.fastSeek(target);
+    } else {
+      video.currentTime = target;
     }
   }, []);
+
+  const handleSeek = useCallback(
+    (time: number) => {
+      seekTo(time);
+    },
+    [seekTo],
+  );
 
   const handleForward = useCallback(() => {
-    if (videoRef.current) {
-      videoRef.current.currentTime += VIDEO_CONTROLS.SEEK_FORWARD;
-    }
-  }, []);
+    const video = videoRef.current;
+    if (video) seekTo(video.currentTime + VIDEO_CONTROLS.SEEK_FORWARD);
+  }, [seekTo]);
 
   const handleBackward = useCallback(() => {
-    if (videoRef.current) {
-      videoRef.current.currentTime -= VIDEO_CONTROLS.SEEK_BACKWARD;
-    }
-  }, []);
+    const video = videoRef.current;
+    if (video) seekTo(video.currentTime - VIDEO_CONTROLS.SEEK_BACKWARD);
+  }, [seekTo]);
 
   const handleVolumeChange = useCallback(
     (newVolume: number) => {

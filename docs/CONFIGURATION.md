@@ -71,7 +71,7 @@ If a required variable is missing, the server throws on first import of `src/lib
 
 ## Docker
 
-`docker-compose.yml` reads variables from `.env` next to the compose file. `Dockerfile` accepts `NEXT_PUBLIC_*` build args so they are inlined into the build. Re-build after changing any `NEXT_PUBLIC_*` value.
+Compose passes the env file (`.env.dev` for `docker-compose.dev.yml`, `.env.bi8s` or `$ENV_FILE` for `docker-compose.yml`) to the container, and `docker/entrypoint.sh` applies the `NEXT_PUBLIC_*` values at startup. Edit the env file and run `docker compose up -d` to apply changes; no rebuild. See [DEPLOYMENT.md](DEPLOYMENT.md#docker).
 
 ## Reading Config in Code
 

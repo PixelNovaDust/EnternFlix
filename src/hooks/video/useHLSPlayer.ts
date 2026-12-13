@@ -7,9 +7,7 @@ export function useHLSPlayer() {
 
   const handleManifestParsed = useCallback(() => {
     setIsLoading(false);
-    setTimeout(() => {
-      setShowVideo(true);
-    }, 100);
+    setShowVideo(true);
   }, []);
 
   const handleError = useCallback((errorMessage: string) => {

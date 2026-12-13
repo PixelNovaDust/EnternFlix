@@ -38,7 +38,7 @@ describe("config", () => {
     vi.resetModules();
     delete process.env.NEXT_PUBLIC_LOG_LEVEL;
     mod = await import("./env");
-    // production default when unset is "error"
+
     expect(mod.config.logLevel).toBe("error");
   });
 

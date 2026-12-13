@@ -52,20 +52,54 @@ All endpoint constructors below run through these.
 
 ## Endpoints
 
-| Function                                         | Method | Path                                           | Notes                              |
-| ------------------------------------------------ | ------ | ---------------------------------------------- | ---------------------------------- |
-| `fetchAllContent(type)`                          | GET    | `c/content?type={type}`                        |                                    |
-| `fetchMovieById(id)`                             | GET    | `c/content/{id}`                               | Used by `useTitle`, watch metadata |
-| `fetchPersonById(id)`                            | GET    | `c/people/{id}`                                |                                    |
-| `fetchPersonMovies(id, type)`                    | GET    | `c/people/{id}/content?type={type}`            |                                    |
-| `fetchAttributes(type = "genres")`               | GET    | `c/attributes?type={type}`                     |                                    |
-| `fetchDiscoverByAttribute(attributeId, content)` | GET    | `c/attributes/{attributeId}?content={content}` |                                    |
-| `fetchDiscover(type, content)`                   | GET    | `c/discover?type={type}&content={content}`     | Supports cursor + sort             |
-| `fetchBanner(type)`                              | GET    | `c/banner?type={type}`                         |                                    |
-| `fetchSearch(query, options)`                    | GET    | `c/search?query={q}&in={in}&sort={s}&page={p}` | `in`: all/movie/tv/people          |
-| `fetchPlayback(contentType, contentId)`          | GET    | `c/play/{contentType}/{contentId}`             | Returns HLS URL + tracks           |
+Base URL: `NEXT_PUBLIC_CUSTOM_API_URL` (e.g. `http://localhost:8080/api/v1/public`). All entity lookups use the numeric `id` returned by the API; `slug` is display-only.
+
+| Function                                   | Method | Path (relative to base)                                                | Used by                                    |
+| ------------------------------------------ | ------ | ---------------------------------------------------------------------- | ------------------------------------------ |
+| `fetchBanner(contentType?)`                | GET    | `contents/banner[?contentType=MOVIE\|TV\|SCENE]`                       | `useBanner`, server prefetch               |
+| `fetchDiscover(type, content, {page,size,sort}?)` | GET | `contents/discover?type=&page=&size=[&content=][&sort=]`            | `useDiscover`, `useTrending`, `useInfiniteDiscover` |
+| `fetchContentById(id)`                     | GET    | `contents/{id}`                                                        | `useTitle` / `fetchTitleData`              |
+| `fetchPersons({page,size})`                | GET    | `persons?page=&size=`                                                  | `usePersonsSearch` (empty query)           |
+| `fetchPersonsSearch(q, {sort,direction,page,size})` | GET | `persons/search?q=&sort=&direction=&page=&size=`                  | `usePersonsSearch`, `findPersonByName`     |
+| `fetchPersonById(id)`                      | GET    | `persons/{id}`                                                         | `usePerson` (cast dialog)                  |
+| `fetchSocialPlatformById(id)`              | GET    | `social-platforms/{id}`                                                | `useSocialPlatform`                        |
+| `fetchTaxonomies()`                        | GET    | `taxonomies`                                                           | `useTaxonomies` (Browse menu, taxonomy pages) |
+| `fetchSearch(query, options)`              | GET    | `c/search?query=&in=&sort=[&contentPage][&contentPageSize]`            | `useSearch` — **no public gateway route yet** |
+| `fetchPlayback(contentType, id, season?, episode?)` | GET | `c/play/{contentType}/{id}[?season&episode]`                     | `usePlayback` — **no public gateway route yet** |
 
 Refer to `src/lib/api/request.ts` for exact param signatures.
+
+### Banner response (`GET contents/banner`)
+
+Typed as `ApiResponse<BannerResponseData>` — see `src/types/contentApi.ts`. The banner document uses the same shape as `GET contents/{id}`, including **`assets`** for hero preview selection (TRAILER → TEASER → CLIP → PREVIEW → BTS).
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 260020537112,
+    "slug": "example-title",
+    "title": "Example Title",
+    "overview": "Short description for the hero.",
+    "backdropPath": "/path/to/backdrop.jpg",
+    "contentType": "MOVIE",
+    "contentRating": "ADULT_18_PLUS",
+    "assets": [
+      {
+        "type": "CLIP",
+        "keys": [
+          {
+            "title": "Trailer - Official",
+            "value": "movies/260020537112/assets/202612121828/master.m3u8"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+`assets[].keys[].value` is joined with `NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL` for playback. `keys[].title` is optional metadata; the client maps it to an internal key id for display/debug.
 
 ## Response Envelope
 
@@ -92,8 +126,6 @@ Errors come back as `ApiErrorEnvelope` with `success: false` and a normalized `e
 | Function                                      | Purpose                                                                          |
 | --------------------------------------------- | -------------------------------------------------------------------------------- |
 | `fetchTitleData(id): Promise<TitleData>`      | Fetch a single title; returns `{ content, mediaType }`. Safe in RSC + client.    |
-| `fetchFreshExploreMovies(hookName, fallback)` | Map a hook name to discover params, fetch fresh items, return fallback on error. |
-| `getDiscoverNavigation()`                     | Build navigation entries for discover landing surfaces.                          |
 
 Services may be called from server components directly. They never own caching; that is the hook's responsibility.
 
@@ -103,22 +135,15 @@ Services may be called from server components directly. They never own caching; 
 
 | Hook                                           | Query Key                                | Service / Endpoint                          | Enabled when             |
 | ---------------------------------------------- | ---------------------------------------- | ------------------------------------------- | ------------------------ |
-| `useCustomContent(type)`                       | `["custom","content",type]`              | `fetchDiscover("recent", type)`             | always                   |
-| `useCustomMovies()`                            | `["custom","content","movie"]`           | `fetchDiscover("recent","movie")`           | always                   |
-| `useCustomMovie(id, enabled?)`                 | `["custom","movie",id]`                  | `fetchMovieById(id)`                        | `enabled && !!id`        |
 | `useTrending()`                                | `["trending"]`                           | `fetchDiscover("trending","all")`           | always                   |
 | `useSearch(query, scope, sort)`                | `["search",query,scope,sort]`            | `fetchSearch(query, …)` (infinite)          | `query.length > 2`       |
-| `useRandomContent()`                           | `["random","content"]`                   | `fetchDiscover("recent","all")` then sample | always                   |
 | `useBanner(type)`                              | `["banner",type]`                        | `fetchBanner(type)`                         | always                   |
-| `useDiscoverByAttribute(id, content, en)`      | `["discover","attribute",id,content]`    | `fetchDiscoverByAttribute(id, content)`     | `enabled && !!id`        |
 | `useInfiniteDiscover(type, content, en, sort)` | `["discoverInfinite",type,content,sort]` | `fetchDiscover(...)` (infinite, cursor)     | `enabled`                |
-| `useGenresAttributes(contentType)`             | `["attributes","genres",contentType]`    | `fetchAttributes("genres")`                 | always                   |
-| `useTitle(id, enabled?)`                       | `["title",id]`                           | `fetchTitleData(id)`                        | `!!id && enabled`        |
+| `useTitle(id, enabled?)`                       | `["title",id]`                           | `fetchContentById(id)` via `fetchTitleData` | `!!id && enabled`        |
 | `usePerson(id, enabled?)`                      | `["person",id]`                          | `fetchPersonById(id)`                       | `!!id && enabled`        |
-| `usePersonMovies(id, type, enabled?)`          | `["personMovies",id,type]`               | `fetchPersonMovies(id, type)`               | `!!id && enabled`        |
 | `usePlayback(contentType, contentId, en?)`     | `["playback",contentType,contentId]`     | `fetchPlayback(contentType, contentId)`     | `!!contentId && enabled` |
 
-Single-resource hooks (`useTitle`, `usePerson`, `usePersonMovies`, `usePlayback`) override defaults to `staleTime` 5m / `gcTime` 10m and `retry: 2`.
+Single-resource hooks (`useTitle`, `usePerson`, `usePlayback`) override defaults to `staleTime` 5m / `gcTime` 10m and `retry: 2`.
 
 ## Retry Policy
 

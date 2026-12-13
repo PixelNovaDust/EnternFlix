@@ -8,8 +8,6 @@ export default function MovieCardMetadata({
   contentType,
   duration,
   genres,
-  onTitleClick,
-  handleKeyPress,
   data,
 }: MovieCardMetadataProps) {
   if (!data) return null;
@@ -21,17 +19,12 @@ export default function MovieCardMetadata({
 
   return (
     <div className="flex flex-col gap-2 mt-2">
-      <button
-        className="text-green-400 font-semibold text-sm sm:text-base cursor-pointer flex items-center bg-transparent border-0 p-0 hover:text-green-300"
-        onClick={onTitleClick}
-        onKeyDown={(e) => handleKeyPress(e, onTitleClick)}
-        aria-label={`View details for ${truncatedTitle}`}
-      >
+      <p className="text-green-400 font-semibold text-sm sm:text-base flex items-center">
         {truncatedTitle}
         <span className="text-white text-sm ml-2">{releaseYear}</span>
-      </button>
+      </p>
 
-      {/* First row: Rating + Media Type + Quality */}
+      {}
       <div className="flex flex-row gap-2 items-center">
         <span className="text-white/60 text-xs font-light border-[0.5px] border-white/60 px-1.5 py-0.5 rounded-sm">
           {rating}
@@ -42,7 +35,7 @@ export default function MovieCardMetadata({
         </span>
       </div>
 
-      {/* Second row: Tags (at most 2 from API) */}
+      {}
       {displayTags.length > 0 && (
         <div className="flex flex-row gap-1 items-center text-white text-xs font-light">
           {displayTags.map((tag, index) => (

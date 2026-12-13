@@ -3,6 +3,8 @@ import IconButton from "@/components/Button/IconButton";
 import Icon from "@/components/Icon/Icon";
 import { MovieCardActionButtonsProps } from "@/types/components";
 import { useTransition } from "@/contexts/TransitionContext";
+import { useDialogManager } from "@/hooks/ui/useDialogManager";
+import { buildWatchUrl } from "@/utils/contentHelpers";
 
 export default function MovieCardActionButtons({
   contentId,
@@ -14,20 +16,22 @@ export default function MovieCardActionButtons({
   handleKeyPress,
 }: MovieCardActionButtonsProps) {
   const { navigateWithTransition } = useTransition();
+  const { dismissAllDialogs } = useDialogManager();
 
   const handlePlayClick = (e: React.SyntheticEvent) => {
     e.stopPropagation();
-    const type = contentType === "TV" ? "tv" : "movie";
     const pathname =
       typeof window === "undefined" ? "/" : window.location.pathname;
     const currentParams =
       typeof window === "undefined" ? "" : window.location.search;
 
-    let watchUrl = `/watch?id=${contentId}&type=${type}&from=${pathname}`;
-    if (currentParams) {
-      watchUrl += `&${currentParams.substring(1)}`;
-    }
-    navigateWithTransition(watchUrl);
+    navigateWithTransition(
+      buildWatchUrl(contentId, contentType, {
+        from: pathname,
+        search: currentParams,
+      }),
+      dismissAllDialogs,
+    );
   };
 
   const handleAddClick = (e: React.MouseEvent) => {
@@ -44,7 +48,7 @@ export default function MovieCardActionButtons({
     <div className="flex flex-row items-center gap-2">
       <button
         type="button"
-        className="w-8 h-8 bg-white rounded-full 
+        className="w-8 h-8 bg-white rounded-full
         flex justify-center items-center transition hover:bg-neutral-300"
         onClick={handlePlayClick}
         onKeyDown={(e) => handleKeyPress(e, () => handlePlayClick(e))}
@@ -54,13 +58,13 @@ export default function MovieCardActionButtons({
       </button>
       <IconButton
         variant="add"
-        onClick={() => onAddClick()}
+        onClick={handleAddClick}
         ariaLabel={`Add ${title} to My List`}
         className="!w-8 !h-8 !p-1 !bg-white !border-0 hover:!bg-neutral-300 !text-black"
       />
       <IconButton
         variant="like"
-        onClick={() => onLikeClick()}
+        onClick={handleLikeClick}
         ariaLabel={`Like ${title}`}
         className="!w-8 !h-8 !p-1 !bg-white !border-0 hover:!bg-neutral-300 !text-black"
       />

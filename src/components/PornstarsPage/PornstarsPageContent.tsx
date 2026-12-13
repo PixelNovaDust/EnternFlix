@@ -1,0 +1,219 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import PageLayout from "@/components/Layout/PageLayout";
+import PersonSortDirectionButton from "@/components/PornstarsPage/PersonSortDirectionButton";
+import PersonSortDropdown from "@/components/PornstarsPage/PersonSortDropdown";
+import PersonGrid from "@/components/People/PersonGrid";
+import { usePersonsSearch } from "@/hooks/api/useMovies";
+import { useDialogManager } from "@/hooks/ui/useDialogManager";
+import {
+  buildPersonSortSearchParams,
+  parsePersonListSortFromParams,
+  personSortSupportsDirection,
+  togglePersonSortDirection,
+  type PersonListSort,
+  type PersonSortDirection,
+} from "@/constants/personSearchSort";
+import { cn } from "@/utils/cn";
+
+const STICKY_TOOLBAR_HEIGHT_PX = 68;
+
+export default function PornstarsPageContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const heroTitleRef = useRef<HTMLElement>(null);
+  const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
+  const [heroTitleInView, setHeroTitleInView] = useState(true);
+
+  const { sort, direction } = parsePersonListSortFromParams(searchParams);
+
+  const {
+    data: peopleData,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isLoading,
+    isFetching,
+  } = usePersonsSearch("", sort, direction, true);
+
+  const people = useMemo(() => {
+    if (!peopleData?.pages) return [];
+    return peopleData.pages.flatMap((page) => page.results);
+  }, [peopleData]);
+
+  const totalCount =
+    peopleData?.pages?.[0]?.pagination.totalElements ?? people.length;
+
+  const isInitialLoading = isLoading && people.length === 0;
+  const isResultsRefetching =
+    isFetching && !isFetchingNextPage && people.length > 0;
+
+  const { openCastDialog } = useDialogManager();
+
+  const applyPersonSort = useCallback(
+    (nextSort: PersonListSort, nextDirection: PersonSortDirection) => {
+      const params = buildPersonSortSearchParams(
+        nextSort,
+        nextDirection,
+        searchParams,
+      );
+      const query = params.toString();
+      const nextUrl = query ? `${pathname}?${query}` : pathname;
+      router.replace(nextUrl, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
+
+  const directionEnabled = personSortSupportsDirection(sort);
+
+  const handleSortFieldChange = useCallback(
+    (nextSort: PersonListSort) => {
+      applyPersonSort(nextSort, direction);
+    },
+    [applyPersonSort, direction],
+  );
+
+  const handleDirectionToggle = useCallback(() => {
+    if (!directionEnabled) return;
+    applyPersonSort(sort, togglePersonSortDirection(direction));
+  }, [applyPersonSort, direction, directionEnabled, sort]);
+
+  const handlePersonClick = useCallback(
+    (personId: string, personName: string) => {
+      openCastDialog(personId, personName, undefined, 10001);
+    },
+    [openCastDialog],
+  );
+
+  useEffect(() => {
+    const element = heroTitleRef.current;
+    if (!element) return;
+
+    const navbarPx = parseInt(
+      getComputedStyle(document.documentElement).getPropertyValue(
+        "--navbar-height",
+      ) || "66",
+      10,
+    );
+    const topInset = navbarPx + STICKY_TOOLBAR_HEIGHT_PX;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setHeroTitleInView(entry.isIntersecting);
+      },
+      { root: null, rootMargin: `-${topInset}px 0px 0px 0px`, threshold: 0 },
+    );
+
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const element = loadMoreRef.current;
+    if (!element || !hasNextPage) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && !isFetchingNextPage) {
+          fetchNextPage();
+        }
+      },
+      { rootMargin: "0px 0px 240px 0px", threshold: 0 },
+    );
+
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  return (
+    <PageLayout showBanner={false} reserveTopPaddingWhenNoBanner={false}>
+      <section className="relative z-10 pt-16 md:pt-20 bg-zinc-900 min-h-screen">
+        <header
+          ref={heroTitleRef}
+          className="relative px-4 sm:px-6 md:px-16 pt-6 pb-4 text-center"
+        >
+          <h1 className="text-white text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-tight leading-none">
+            Pornstars
+          </h1>
+          {isInitialLoading ? (
+            <div
+              className="mx-auto mt-3 h-4 w-28 rounded bg-zinc-800/70 animate-pulse sm:h-5 sm:w-32"
+              aria-hidden="true"
+            />
+          ) : (
+            totalCount > 0 && (
+              <p className="text-zinc-400 text-sm sm:text-base mt-3">
+                {totalCount.toLocaleString()} profiles
+              </p>
+            )
+          )}
+        </header>
+
+        <div className="sticky top-[var(--navbar-height)] z-20 flex min-h-[68px] items-center px-4 sm:px-6 md:px-16 py-3 mb-6 md:mb-8 bg-zinc-900/95 backdrop-blur-sm transition duration-500">
+          <div
+            className={cn(
+              "min-w-0 overflow-hidden transition-[opacity,width] duration-300 ease-out",
+              heroTitleInView
+                ? "w-0 opacity-0 pointer-events-none"
+                : "w-auto opacity-100",
+            )}
+            aria-hidden={heroTitleInView}
+          >
+            <p className="text-white text-lg sm:text-xl md:text-[22px] lg:text-[30px] font-medium leading-none whitespace-nowrap">
+              Pornstars
+            </p>
+            {isInitialLoading ? (
+              <div
+                className="mt-1 h-3.5 w-24 rounded bg-zinc-800/70 animate-pulse sm:h-4 sm:w-28"
+                aria-hidden="true"
+              />
+            ) : (
+              totalCount > 0 && (
+                <p className="text-zinc-400 text-xs sm:text-sm mt-1 whitespace-nowrap">
+                  {totalCount.toLocaleString()} profiles
+                </p>
+              )
+            )}
+          </div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <PersonSortDropdown
+              sort={sort}
+              onSortFieldChange={handleSortFieldChange}
+              isOpen={sortDropdownOpen}
+              onOpenChange={setSortDropdownOpen}
+            />
+            <PersonSortDirectionButton
+              direction={direction}
+              disabled={!directionEnabled}
+              onToggle={handleDirectionToggle}
+            />
+          </div>
+        </div>
+
+        <div className="px-4 sm:px-6 md:px-16 pb-10 pt-2">
+          <PersonGrid
+            people={people}
+            onPersonClick={handlePersonClick}
+            onCardHover={() => setSortDropdownOpen(false)}
+            isLoading={isInitialLoading}
+            isRefetching={isResultsRefetching}
+            loadMoreRef={loadMoreRef}
+            hasNextPage={hasNextPage ?? false}
+            isFetchingNextPage={isFetchingNextPage}
+          />
+        </div>
+      </section>
+    </PageLayout>
+  );
+}

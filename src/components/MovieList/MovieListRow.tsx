@@ -1,9 +1,39 @@
-import { memo } from "react";
+"use client";
+
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Movie } from "@/types/movie";
 import { DynamicMovieCard as MovieCard } from "@/utils/dynamicImports";
 import { MovieListRowProps } from "@/types/components";
 
 function MovieListRow({ movies, scrollRef, onMovieClick }: MovieListRowProps) {
+  const [suppressHover, setSuppressHover] = useState(false);
+  const hoverResumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleScroll = useCallback(() => {
+    setSuppressHover(true);
+    if (hoverResumeTimer.current) {
+      clearTimeout(hoverResumeTimer.current);
+    }
+
+    hoverResumeTimer.current = setTimeout(() => {
+      setSuppressHover(false);
+      hoverResumeTimer.current = null;
+    }, 150);
+  }, []);
+
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+
+    node.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      node.removeEventListener("scroll", handleScroll);
+      if (hoverResumeTimer.current) {
+        clearTimeout(hoverResumeTimer.current);
+      }
+    };
+  }, [scrollRef, handleScroll]);
+
   return (
     <div className="relative -mb-36">
       <div
@@ -14,9 +44,11 @@ function MovieListRow({ movies, scrollRef, onMovieClick }: MovieListRowProps) {
         {movies.map((movie: Movie, index: number) => (
           <div
             key={movie.id}
-            className={`group/item flex-none w-[200px] sm:w-[240px] md:w-[280px] lg:w-[320px] relative z-0 hover:z-50 ${
-              index === 0 ? "ml-3 sm:ml-4 md:ml-12" : ""
-            } ${index === movies.length - 1 ? "mr-3 sm:mr-4 md:mr-12" : ""}`}
+            className={`flex-none w-[200px] sm:w-[240px] md:w-[280px] lg:w-[320px] relative z-0 ${
+              suppressHover ? "" : "group/item hover:z-50"
+            } ${index === 0 ? "ml-3 sm:ml-4 md:ml-12" : ""} ${
+              index === movies.length - 1 ? "mr-3 sm:mr-4 md:mr-12" : ""
+            }`}
           >
             <MovieCard
               data={movie}

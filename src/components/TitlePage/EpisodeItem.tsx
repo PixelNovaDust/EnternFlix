@@ -2,6 +2,8 @@
 
 import type { EpisodeItemProps } from "@/types/components";
 import { useTransition } from "@/contexts/TransitionContext";
+import { useDialogManager } from "@/hooks/ui/useDialogManager";
+import { buildWatchUrl } from "@/utils/contentHelpers";
 import { memo } from "react";
 
 export default function EpisodeItem({
@@ -12,6 +14,7 @@ export default function EpisodeItem({
   contentId,
 }: EpisodeItemProps) {
   const { navigateWithTransition } = useTransition();
+  const { dismissAllDialogs } = useDialogManager();
 
   const handleClick = () => {
     if (contentId && episode.seasonId && episode.episodeId) {
@@ -20,11 +23,12 @@ export default function EpisodeItem({
       const currentParams =
         typeof window === "undefined" ? "" : window.location.search;
 
-      let watchUrl = `/watch?id=${contentId}&type=tv&season=${episode.seasonId}&episode=${episode.episodeId}&from=${pathname}`;
-      if (currentParams) {
-        watchUrl += `&${currentParams.substring(1)}`;
-      }
-      navigateWithTransition(watchUrl);
+      const base = buildWatchUrl(contentId, "tv", {
+        from: pathname,
+        search: currentParams,
+      });
+      const watchUrl = `${base}&season=${episode.seasonId}&episode=${episode.episodeId}`;
+      navigateWithTransition(watchUrl, dismissAllDialogs);
     }
   };
 

@@ -6,7 +6,7 @@ export const getCardPositionClass = (
 
   if (position === 0) return "left-0";
   if (position === itemsPerRow - 1) return "right-0";
-  return "left-1/2 -translate-x-1/2"; // Middle items
+  return "left-1/2 -translate-x-1/2";
 };
 
 export const getPositionClass = (isFirst: boolean, isLast: boolean): string => {

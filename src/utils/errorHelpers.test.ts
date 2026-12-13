@@ -14,7 +14,7 @@ describe("Property 3: Error Message User-Friendliness", () => {
     message: fc.string({ minLength: 1 }),
     code: fc.string({ minLength: 1 }),
     timestamp: fc
-      .integer({ min: 946684800000, max: 1924905600000 }) // 2000-01-01 to 2030-12-31 in milliseconds
+      .integer({ min: 946684800000, max: 1924905600000 })
       .map((ms) => new Date(ms).toISOString()),
     context: fc.option(fc.dictionary(fc.string(), fc.anything()), {
       nil: undefined,
@@ -172,7 +172,7 @@ describe("Property 4: Error Logging Context", () => {
     message: fc.string({ minLength: 1 }),
     code: fc.string({ minLength: 1 }),
     timestamp: fc
-      .integer({ min: 946684800000, max: 1924905600000 }) // 2000-01-01 to 2030-12-31 in milliseconds
+      .integer({ min: 946684800000, max: 1924905600000 })
       .map((ms) => new Date(ms).toISOString()),
     context: fc.option(
       fc.dictionary(
@@ -343,7 +343,7 @@ describe("Property 4: Error Logging Context", () => {
           message: fc.string({ minLength: 1 }),
           code: fc.string({ minLength: 1 }),
           timestamp: fc
-            .integer({ min: 946684800000, max: 1924905600000 }) // 2000-01-01 to 2030-12-31 in milliseconds
+            .integer({ min: 946684800000, max: 1924905600000 })
             .map((ms) => new Date(ms).toISOString()),
           context: fc.record({
             userId: fc.integer(),

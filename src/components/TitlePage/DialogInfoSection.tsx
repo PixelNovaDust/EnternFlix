@@ -1,9 +1,12 @@
 "use client";
 
 import { memo, useMemo, useState } from "react";
-import { getContentRating, getQuality } from "@/utils/contentHelpers";
+import { getContentRating } from "@/utils/contentHelpers";
 import { DialogInfoSectionProps } from "@/types/title";
 import { getDuration } from "@/utils/movieHelpers";
+import { usePlayback } from "@/hooks/api/usePlayback";
+import { sbpTypeToPlaybackScope } from "@/constants/contentTypes";
+import { resolvePlaybackQualityBadge } from "@/services/playback/playbackQuality";
 
 const OVERVIEW_PREVIEW_LENGTH = 125;
 const OVERVIEW_TOGGLE_THRESHOLD = 150;
@@ -14,21 +17,27 @@ function DialogInfoSection({
   isTV,
   numberOfSeasons,
   overview,
-  runtime,
   contentRating,
   movieData,
 }: DialogInfoSectionProps) {
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
 
+  const contentId = movieData?.id?.toString() ?? "";
+
+  const { data: playbackData } = usePlayback(
+    sbpTypeToPlaybackScope(movieData?.contentType),
+    contentId,
+    Boolean(contentId),
+  );
+
   const rating = movieData
     ? getContentRating(movieData)
-    : contentRating === "18_PLUS"
-      ? "A 18+"
-      : contentRating === "21_PLUS"
-        ? "A 21+"
-        : "U/A 16+";
+    : getContentRating({ id: "", backdropPath: null, contentRating });
 
-  const quality = movieData ? getQuality(movieData) : "HD";
+  const qualityBadge = useMemo(
+    () => resolvePlaybackQualityBadge(playbackData),
+    [playbackData],
+  );
 
   const duration = movieData ? getDuration(movieData) : "2h 30m";
 
@@ -43,29 +52,33 @@ function DialogInfoSection({
 
   return (
     <div>
-      {/* Year, Duration/Seasons, Rating */}
-      <div className="flex items-center text-white/50 text-xs sm:text-sm md:text-base">
-        <span>{releaseYear}</span>
-        {isTV ? (
-          <span className="ml-2">
-            {numberOfSeasons} Season{numberOfSeasons > 1 ? "s" : ""}
-          </span>
-        ) : (
-          <span className="ml-2">{duration}</span>
+      <div className="flex items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-white/50 text-xs sm:text-sm md:text-base min-w-0">
+          <span>{releaseYear}</span>
+          {isTV ? (
+            <span>
+              {numberOfSeasons} Season{numberOfSeasons > 1 ? "s" : ""}
+            </span>
+          ) : (
+            <span>{duration}</span>
+          )}
+          {qualityBadge && (
+            <span className="border border-white/50 px-1 py-0.5 text-[10px] sm:text-xs text-white/80">
+              {qualityBadge}
+            </span>
+          )}
+        </div>
+
+        {rating && (
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="h-6 sm:h-7 md:h-8 w-[2px] bg-white/50" aria-hidden />
+            <span className="text-white/50 text-sm sm:text-base font-normal whitespace-nowrap">
+              {rating}
+            </span>
+          </div>
         )}
-        <span className="border border-white/50 p-0.5 text-[10px] sm:text-xs ml-2">
-          {quality}
-        </span>
       </div>
 
-      {/* Rating */}
-      <div className="flex items-center text-white/80 mb-4 sm:mb-6 mt-1 sm:mt-2">
-        <span className="border border-white/40 px-2 py-0.5 text-[10px] sm:text-xs">
-          {rating}
-        </span>
-      </div>
-
-      {/* Description */}
       <div>
         <div
           className={

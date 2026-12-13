@@ -69,7 +69,7 @@ function DialogSeasonSelector({
         </svg>
       </Button>
 
-      {/* Dropdown Menu */}
+      {}
       {showSeasonDropdown && (
         <div className="absolute top-full right-0 mt-1 bg-zinc-800 border border-white/40 z-50 rounded w-56 max-h-64 overflow-y-auto scrollbar-hover">
           {Array.from({ length: numberOfSeasons }, (_, i) => (

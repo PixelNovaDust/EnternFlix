@@ -1,11 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import { DynamicIcon as Icon } from "@/utils/dynamicImports";
 
 export default function FooterBrand() {
   return (
-    <div className="flex flex-col items-center space-y-6 md:items-start">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+    <div className="flex flex-col items-center space-y-6">
+      {}
       <img
         src="/logo.png"
         height={90}
@@ -23,7 +22,10 @@ export default function FooterBrand() {
           rel="noopener noreferrer"
           aria-label="X (Twitter)"
         >
-          <Image src="/x.svg" width={20} height={20} alt="X (Twitter)" />
+          <span
+            className="block h-5 w-5 bg-current [mask:url('/x.svg')_center/contain_no-repeat] [-webkit-mask:url('/x.svg')_center/contain_no-repeat]"
+            aria-hidden="true"
+          />
         </Link>
         <Link
           href="https://instagram.com/xander_billa"

@@ -1,11 +1,11 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
-import WatchPageContent from "@/components/WatchPage/WatchPageContent";
+import WatchPageClient from "@/components/WatchPage/WatchPageClient";
 import { createPageMetadata } from "@/lib/seo/metadata";
 import { JsonLd, buildTitleJsonLd } from "@/lib/seo/jsonLd";
+import { parseWatchQueryType } from "@/constants/contentTypes";
 import { fetchTitleData } from "@/services/content/titleContent";
 
-/** Dedupes the title fetch between generateMetadata and the page render. */
 const getTitle = cache(fetchTitleData);
 
 interface WatchPageProps {
@@ -36,7 +36,7 @@ export async function generateMetadata({ searchParams }: WatchPageProps) {
           content.overview?.trim() || `Stream ${content.title} on EnternFlix.`;
       }
     } catch {
-      // Fallback to generic metadata; watch surface is noIndex anyway.
+
     }
   }
 
@@ -52,8 +52,7 @@ export async function generateMetadata({ searchParams }: WatchPageProps) {
 export default async function WatchPage({ searchParams }: WatchPageProps) {
   const params = await searchParams;
   const id = params.id ?? null;
-  const type =
-    params.type === "movie" || params.type === "tv" ? params.type : null;
+  const type = parseWatchQueryType(params.type);
   const seasonId = params.season ?? null;
   const episodeId = params.episode ?? null;
 
@@ -66,13 +65,13 @@ export default async function WatchPage({ searchParams }: WatchPageProps) {
     const { content, mediaType } = await getTitle(id);
     titleJsonLd = buildTitleJsonLd(content, mediaType);
   } catch {
-    // Render without structured data if the title cannot be resolved.
+
   }
 
   return (
     <>
       {titleJsonLd ? <JsonLd data={titleJsonLd} id="title-jsonld" /> : null}
-      <WatchPageContent
+      <WatchPageClient
         contentId={id}
         contentType={type}
         seasonId={seasonId}

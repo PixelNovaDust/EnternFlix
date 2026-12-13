@@ -1,7 +1,7 @@
 "use client";
 
 import type { CastDialogHeaderProps } from "@/types/components";
-import Image from "next/image";
+import RemoteImage from "@/components/UI/RemoteImage";
 import { useState } from "react";
 import PerformerIcon from "@/components/Icon/PerformerIcon";
 import ContentCreatorIcon from "@/components/Icon/ContentCreatorIcon";
@@ -28,29 +28,28 @@ export default function CastDialogHeader({
 
   return (
     <div className="relative h-[20rem] sm:h-[28rem] md:h-[32rem] lg:h-[36rem] overflow-hidden bg-transparent">
-      {/* Backdrop Image. Keying on backdropUrl remounts this subtree when the
-          URL changes, which naturally resets `imageLoaded` without an effect. */}
-      {backdropUrl && (
-        <div
-          key={backdropUrl}
-          className={`absolute inset-0 transition-opacity duration-700 ${imageLoaded ? "opacity-100" : "opacity-0"}`}
-        >
-          <Image
-            src={backdropUrl}
-            alt={title}
-            fill
-            sizes="(max-width: 1024px) 100vw, 80vw"
-            className="object-cover object-center"
-            priority
-            onLoad={() => setImageLoaded(true)}
-          />
-        </div>
-      )}
+      {}
+      <div
+        key={backdropUrl || "no-backdrop"}
+        className={`absolute inset-0 transition-opacity duration-700 ${imageLoaded || !backdropUrl ? "opacity-100" : "opacity-0"}`}
+      >
+        <RemoteImage
+          src={backdropUrl || null}
+          alt={title}
+          fill
+          sizes="(max-width: 1024px) 100vw, 80vw"
+          className="object-cover object-center"
+          priority
+          onLoad={() => setImageLoaded(true)}
+          onError={() => setImageLoaded(true)}
+          fallbackClassName="rounded-none"
+        />
+      </div>
 
-      {/* Gradient Overlay - Lighter and cleaner */}
+      {}
       <div className="absolute inset-0 bg-gradient-to-t from-zinc-900 via-transparent to-transparent" />
 
-      {/* Content */}
+      {}
       <div className="relative h-full flex items-end justify-start pb-8 sm:pb-12 md:pb-16 px-4 sm:px-8 md:px-12 lg:px-16">
         <div className="w-full max-w-full lg:flex lg:items-center lg:gap-3">
           <h2 className="text-white text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold leading-none tracking-tight">
@@ -58,7 +57,7 @@ export default function CastDialogHeader({
           </h2>
           {hasMeta && (
             <div className="mt-3 lg:mt-0 flex items-center gap-3">
-              {/* Verified Icon */}
+              {}
               {verified && (
                 <Tooltip label="Verified">
                   <svg
@@ -71,7 +70,7 @@ export default function CastDialogHeader({
                   </svg>
                 </Tooltip>
               )}
-              {/* Gender Icon */}
+              {}
               {gender && (
                 <>
                   {gender.toLowerCase() === "male" ? (
@@ -110,7 +109,7 @@ export default function CastDialogHeader({
                   ) : null}
                 </>
               )}
-              {/* Role Icons */}
+              {}
               {roles?.includes("PERFORMER") && (
                 <Tooltip label="Performer">
                   <PerformerIcon className="w-7 h-7 sm:w-8 sm:h-8 md:w-10 md:h-10 lg:w-12 lg:h-12 text-gray-300 flex-shrink-0" />
@@ -126,7 +125,7 @@ export default function CastDialogHeader({
         </div>
       </div>
 
-      {/* Back Button */}
+      {}
       {showBackButton && onBack && (
         <button
           onClick={onBack}
@@ -149,7 +148,7 @@ export default function CastDialogHeader({
         </button>
       )}
 
-      {/* Close Button - only show if no back button */}
+      {}
       {!showBackButton && (
         <button
           onClick={onClose}

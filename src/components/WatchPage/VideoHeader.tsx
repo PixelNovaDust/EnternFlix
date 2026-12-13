@@ -1,5 +1,3 @@
-import { ArrowLeft } from "lucide-react";
-
 interface VideoHeaderProps {
   showControls: boolean;
   onBack: () => void;
@@ -17,26 +15,36 @@ export default function VideoHeader({
 }: VideoHeaderProps) {
   return (
     <div
-      className={`absolute top-0 left-0 right-0 h-24 bg-gradient-to-b from-black to-transparent p-3 sm:p-5 md:p-6 lg:p-8 z-20 transition-opacity duration-300 flex items-center justify-between ${
+      className={`absolute top-0 left-0 right-0 p-3 sm:p-5 md:p-6 lg:p-8 z-20 transition-opacity duration-300 flex items-center justify-between ${
         showControls || forceVisible ? "opacity-100" : "opacity-0"
       }`}
     >
-      {/* Back Button */}
+      {}
       <button
         onClick={onBack}
-        className="transition-transform duration-300 ease-in-out hover:scale-110 cursor-pointer"
+        className="text-white transition-transform duration-300 ease-in-out hover:scale-110 cursor-pointer"
         aria-label="Back to Browse"
       >
-        <ArrowLeft
-          className={`w-7 h-7 sm:w-8 sm:h-8 md:w-10 md:h-10 ${
-            isFullscreen ? "max-md:w-9 max-md:h-9" : ""
+        <svg
+          viewBox="0 0 24 24"
+          className={`w-8 h-8 sm:w-9 sm:h-9 md:w-11 md:h-11 ${
+            isFullscreen ? "max-md:w-10 max-md:h-10" : ""
           }`}
-          color="white"
-          strokeWidth={2.5}
-        />
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          role="img"
+          aria-hidden
+        >
+          <path
+            fill="currentColor"
+            fillRule="evenodd"
+            d="M6.414 11H21v2H6.414l5.293 5.293-1.414 1.414-7-7a1 1 0 0 1 0-1.414l7-7 1.414 1.414z"
+            clipRule="evenodd"
+          />
+        </svg>
       </button>
 
-      {/* Report Button */}
+      {}
       <button
         onClick={onReport}
         className="transition-transform duration-300 ease-in-out hover:scale-110 cursor-pointer"
@@ -45,8 +53,8 @@ export default function VideoHeader({
       >
         <svg
           viewBox="0 0 24 24"
-          className={`w-7 h-7 sm:w-8 sm:h-8 md:w-10 md:h-10 ${
-            isFullscreen ? "max-md:w-9 max-md:h-9" : ""
+          className={`w-8 h-8 sm:w-9 sm:h-9 md:w-11 md:h-11 ${
+            isFullscreen ? "max-md:w-10 max-md:h-10" : ""
           }`}
           xmlns="http://www.w3.org/2000/svg"
           fill="none"

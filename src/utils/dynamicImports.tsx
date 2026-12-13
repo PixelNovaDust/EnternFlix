@@ -1,16 +1,4 @@
-/**
- * Centralized component re-exports.
- *
- * Historically these were `next/dynamic` wrappers with `ssr: false`, which
- * forced every page to render an empty shell on the server and defeated SEO,
- * SSR and streaming. Components now load through the standard module graph:
- * - components that need browser APIs already declare `"use client"`,
- * - components that don't will render on the server,
- * - `next/dynamic` is reserved for genuinely heavy/optional code-split chunks
- *   (none currently qualify).
- *
- * The `Dynamic*` aliases are preserved so existing call sites stay untouched.
- */
+
 export { default as DynamicNavbar } from "@/components/Navbar/Navbar";
 export { default as DynamicFooter } from "@/components/Footer/Footer";
 export { default as DynamicBanner } from "@/components/Banner/Banner";
@@ -28,4 +16,3 @@ export { default as DynamicMovieCardActionButtons } from "@/components/MovieCard
 export { default as DynamicMovieCardMetadata } from "@/components/MovieCard/MovieCardMetadata";
 export { default as DynamicScrollButton } from "@/components/MovieList/ScrollButton";
 export { default as DynamicMovieListHeader } from "@/components/MovieList/MovieListHeader";
-export { default as DynamicSearchResults } from "@/components/SearchPage/SearchResults";

@@ -1,14 +1,3 @@
-export interface NavbarGenre {
-  id: number;
-  name: string;
-}
-
-export interface SecondaryNavbarProps {
-  pageTitle: string;
-  genres?: NavbarGenre[];
-  showBackground: boolean;
-}
-
 export interface NavbarItemProps {
   label: string;
   path?: string;

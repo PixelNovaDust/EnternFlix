@@ -1,19 +1,25 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { resetDialogRestorationGuard } from "@/hooks/ui/useDialogManager";
 import { usePlayback } from "@/hooks/api/usePlayback";
+import { useTitle } from "@/hooks/api/useTitle";
+import type { PlaybackInfo } from "@/types/playback";
 import { useKeyboardShortcuts } from "@/hooks/video/useKeyboardShortcuts";
 import { useSubtitles } from "@/hooks/video/useSubtitles";
 import { useControlFeedback } from "@/hooks/video/useControlFeedback";
 import { useControlsVisibility } from "@/hooks/video/useControlsVisibility";
 import { useVideoControls } from "@/hooks/video/useVideoControls";
 import { logger } from "@/lib/logger/logger";
-import { constructVideoUrl } from "@/utils/videoHelpers";
+import { getPlaybackBufferRatio } from "@/utils/videoHelpers";
+import { preferredHlsStartLevelIndex } from "@/utils/playbackQualityLevel";
 import { useHLSPlayer } from "@/hooks/video/useHLSPlayer";
 import { useFullscreen } from "@/hooks/video/useFullscreen";
-import HLSVideoPlayer from "./HLSVideoPlayer";
+const HLSVideoPlayer = dynamic(() => import("./HLSVideoPlayer"), {
+  ssr: false,
+});
 import VideoHeader from "./VideoHeader";
 import SubtitleDisplay from "./SubtitleDisplay";
 import PlaybackControls from "./PlaybackControls";
@@ -24,7 +30,7 @@ import VideoPlayerStyles from "./VideoPlayerStyles";
 
 interface WatchPageContentProps {
   contentId: string;
-  contentType: "movie" | "tv";
+  contentType: "movie" | "tv" | "scene";
   seasonId?: string | null;
   episodeId?: string | null;
 }
@@ -42,15 +48,27 @@ export default function WatchPageContent({
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [bufferedRatio, setBufferedRatio] = useState(0);
+  const [isBuffering, setIsBuffering] = useState(false);
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
 
-  const { data: playbackData, isError } = usePlayback(
-    contentType,
-    contentId,
-    true,
-    seasonId,
-    episodeId,
-  );
+  const { data: playbackData, isError, isLoading: isPlaybackLoading } =
+    usePlayback(contentType, contentId, true, seasonId, episodeId);
+
+  const { data: titleData } = useTitle(contentId, Boolean(contentId));
+
+  const playbackInfo: PlaybackInfo | undefined =
+    playbackData?.info ??
+    (titleData?.content
+      ? {
+          title: titleData.content.title ?? "Untitled",
+          overview: titleData.content.overview ?? "",
+          casts: (titleData.content.casts ?? []).map((cast) => ({
+            id: cast.id,
+            name: cast.name,
+          })),
+        }
+      : undefined);
 
   const { isLoading, error, showVideo, handleManifestParsed, handleError } =
     useHLSPlayer();
@@ -105,8 +123,25 @@ export default function WatchPageContent({
   };
 
   useEffect(() => {
-    resetDialogRestorationGuard();
+    if (playbackData?.durationSec) {
+      setDuration(playbackData.durationSec);
+    }
+  }, [playbackData?.durationSec]);
+
+  const syncBufferedRange = useCallback(() => {
+    const video = videoRef.current;
+    if (video) {
+      setBufferedRatio(getPlaybackBufferRatio(video));
+    }
   }, []);
+
+  const handleTimeUpdate = useCallback(
+    (time: number) => {
+      setCurrentTime(time);
+      syncBufferedRange();
+    },
+    [syncBufferedRange],
+  );
 
   const handleBack = () => {
     if (sourcePath) {
@@ -165,10 +200,11 @@ export default function WatchPageContent({
     >
       <VideoPlayerStyles />
 
-      {/* Loading State */}
-      {isLoading && !hasPlaybackError && <LoadingState />}
+      {}
+      {(isPlaybackLoading || isLoading || isBuffering) &&
+        !hasPlaybackError && <LoadingState />}
 
-      {/* Error State */}
+      {}
       {hasPlaybackError && errorMessage && (
         <ErrorState
           error={errorMessage}
@@ -177,12 +213,12 @@ export default function WatchPageContent({
         />
       )}
 
-      {/* Paused Overlay */}
-      {!hasPlaybackError && !isLoading && !isPlaying && playbackData?.info && (
-        <PausedOverlay info={playbackData.info} onPlay={handlePlayPause} />
+      {}
+      {!hasPlaybackError && !isLoading && !isPlaying && playbackInfo && (
+        <PausedOverlay info={playbackInfo} onPlay={handlePlayPause} />
       )}
 
-      {/* Video Header */}
+      {}
       <VideoHeader
         showControls={showControls && !isLoading}
         forceVisible={hasPlaybackError}
@@ -191,28 +227,32 @@ export default function WatchPageContent({
         onReport={() => setIsReportDialogOpen(true)}
       />
 
-      {/* Video Player */}
+      {}
       {!hasPlaybackError && playbackData?.streaming && (
         <HLSVideoPlayer
           ref={videoRef}
-          masterPlaylistUrl={constructVideoUrl(
-            playbackData.streaming.masterPlaylist,
+          masterPlaylistUrl={playbackData.streaming.masterPlaylist}
+          startLevelIndex={preferredHlsStartLevelIndex(
+            playbackData.video?.qualities,
+            playbackData.video?.defaultQuality,
           )}
           showVideo={showVideo}
           onManifestParsed={handleManifestParsed}
           onError={handleError}
           onPlay={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
-          onTimeUpdate={setCurrentTime}
+          onTimeUpdate={handleTimeUpdate}
+          onBufferProgress={syncBufferedRange}
+          onBufferingChange={setIsBuffering}
           onDurationChange={setDuration}
           onVideoClick={handlePlayPause}
         />
       )}
 
-      {/* Subtitle Display */}
+      {}
       {!hasPlaybackError && <SubtitleDisplay subtitle={currentSubtitle} />}
 
-      {/* Playback Controls */}
+      {}
       {!hasPlaybackError && !isLoading && (
         <PlaybackControls
           isPlaying={isPlaying}
@@ -223,7 +263,8 @@ export default function WatchPageContent({
           isFullscreen={isFullscreen}
           showControls={showControls}
           activeControl={activeControl}
-          title={playbackData?.info?.title}
+          title={playbackInfo?.title}
+          bufferedPercent={bufferedRatio * 100}
           onPlayPause={handlePlayPause}
           onSeek={handleSeek}
           onForward={handleForward}

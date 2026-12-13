@@ -18,7 +18,7 @@ export default function VideoControls({
         {isMuted ? (
           <svg
             viewBox="0 0 24 24"
-            className="w-4 h-4 sm:w-5 sm:h-5 md:w-5 md:h-5 text-white"
+            className="w-4 h-4 sm:w-5 sm:h-5 md:w-5 md:h-5 text-white/50"
             fill="none"
             role="img"
           >
@@ -32,7 +32,7 @@ export default function VideoControls({
         ) : (
           <svg
             viewBox="0 0 24 24"
-            className="w-4 h-4 sm:w-5 sm:h-5 md:w-5 md:h-5 text-white"
+            className="w-4 h-4 sm:w-5 sm:h-5 md:w-5 md:h-5 text-white/50"
             fill="none"
             role="img"
           >

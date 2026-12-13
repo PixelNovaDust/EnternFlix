@@ -25,7 +25,9 @@ describe("Property 1: Utility Function Determinism", () => {
     voteCount: fc.integer({ min: 0 }),
     popularity: fc.float({ min: 0, max: 10000 }),
     adult: fc.option(fc.boolean(), { nil: undefined }),
-    contentRating: fc.option(fc.constantFrom("18_PLUS", "21_PLUS"), {
+    contentRating: fc.option(
+      fc.constantFrom("ADULT_18_PLUS", "RESTRICTED_ADULT_21_PLUS"),
+      {
       nil: undefined,
     }),
     genres: fc.option(
@@ -38,7 +40,7 @@ describe("Property 1: Utility Function Determinism", () => {
       ),
       { nil: undefined },
     ),
-    contentType: fc.option(fc.constantFrom("MOVIE", "TV", "PERSON"), {
+    contentType: fc.option(fc.constantFrom("MOVIE", "EPISODE", "PERSON"), {
       nil: undefined,
     }),
     numberOfSeasons: fc.option(fc.integer({ min: 0, max: 20 }), {

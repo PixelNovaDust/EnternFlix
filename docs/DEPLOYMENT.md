@@ -40,44 +40,43 @@ Open `http://localhost:3000`.
 | `PORT`, `HOSTNAME`                  | Optional runtime overrides (`0.0.0.0` in containers) |
 | `NEXT_TELEMETRY_DISABLED=1`         | Recommended in CI/containers                         |
 
-`NEXT_PUBLIC_*` values are baked into the client bundle. **Rebuild after any change.**
+`NEXT_PUBLIC_*` values are baked into the client bundle. **Rebuild after any change** — except in the Docker image, which swaps them in at container start (see below).
 
 ## Docker
 
-Multi-stage `Dockerfile` (Node 20 Alpine):
+The image is environment-agnostic. It is built with fixed placeholders for every `NEXT_PUBLIC_*` value; `docker/entrypoint.sh` runs `docker/inject-runtime-env.mjs` at container start to replace them (client bundle, `remotePatterns`, CSP headers) with the container's environment. Changing configuration therefore never needs a rebuild.
 
-| Stage    | Purpose                                                                                              |
-| -------- | ---------------------------------------------------------------------------------------------------- |
-| `deps`   | `npm ci`                                                                                             |
-| `build`  | Receives `NEXT_PUBLIC_*` build args, runs `npm run build`                                            |
-| `runner` | Copies `standalone/`, `static/`, `public/`; non-root user; `EXPOSE 3000`; `CMD ["node","server.js"]` |
+Runtime variables: `NEXT_PUBLIC_CUSTOM_API_URL`, `NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL`, `NEXT_PUBLIC_SITE_URL` (required — the container exits without them), plus `NEXT_PUBLIC_IMAGE_HOSTS`, `NEXT_PUBLIC_APP_VERSION`, `NEXT_PUBLIC_APP_ENV`, `NEXT_PUBLIC_LOG_LEVEL`, `NEXT_PUBLIC_HTTP_TIMEOUT_MS`. Placeholders live in the `Dockerfile` builder stage and in `docker/inject-runtime-env.mjs`; add new `NEXT_PUBLIC_*` variables to both.
 
 ### Build
 
 ```bash
-docker build \
-  --build-arg NEXT_PUBLIC_CUSTOM_API_URL=https://api.example.com \
-  --build-arg NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL=https://img.example.com \
-  -t enternflix:latest .
+scripts/docker-build.sh                      # version from .version.prod
+scripts/docker-build.sh --env dev --allow-dirty
+scripts/docker-build.sh --version 1.0.0 --image registry.example.com/enternflix --push
 ```
 
-### Run
-
-```bash
-docker run --rm -p 3000:3000 \
-  -e NEXT_PUBLIC_SITE_URL=https://enternflix.example.com \
-  enternflix:latest
-```
+Tags look like `enternflix:v1.0.0-65ad8e6fa` (version + first 9 hex chars of the git commit; `-dirty` is appended for uncommitted trees, which cannot be pushed). The script uses `docker buildx`, builds for the host platform unless `--platform` is given, and prints the image reference on its last line. The same tag is baked in as the default `NEXT_PUBLIC_APP_VERSION`.
 
 ### docker-compose
 
+| File                     | Use  | How                                                                                   |
+| ------------------------ | ---- | ------------------------------------------------------------------------------------- |
+| `docker-compose.dev.yml` | Dev  | Builds from source with buildx, reads `.env.dev`                                      |
+| `docker-compose.yml`     | Prod | Runs a pre-built image (`ENTERNFLIX_IMAGE`), reads `.env.bi8s` (override: `ENV_FILE`) |
+
 ```bash
-cp .env.example .env
-# Edit .env with your URLs
-docker compose up --build
+# dev
+docker compose -f docker-compose.dev.yml up --build -d
+
+# prod
+ENTERNFLIX_IMAGE=enternflix:v1.0.0-65ad8e6fa docker compose up -d
+
+# change a value later: edit the env file, then recreate (no rebuild)
+docker compose up -d
 ```
 
-`docker-compose.yml` exposes port 3000, mounts no volumes, and uses an internal healthcheck against the running server.
+A container's environment is fixed at creation, so `docker restart` does not pick up env-file edits; `docker compose up -d` recreates the container when they changed. `HOST_PORT` (default 3000) sets the published port.
 
 ## CI/CD
 

@@ -1,0 +1,141 @@
+{
+  "id": "enc_req_9911a4c0-1122-44df-be79-3e6941d38999",
+  "contentId": "a1b2c3d4-e5f6-48a1-a971-e06e26362111",
+  "contentType": "MOVIE",
+  "defaultLanguage": "en",
+  "status": "FAILED",
+  "version": 4,
+  "upload": {
+    "s3UploadId": "2~a1b2c3d4e5f6g7h8",
+    "rawS3Key": "raw/9911a4c0-1122-44df-be79-3e6941d38999/source.mkv",
+    "fileSizeBytes": 9663676416,
+    "fileName": "raw_cut_v2.mkv"
+  },
+  "execution": {
+    "workerId": "worker-win-02",
+    "progressPercent": 42,
+    "retryCount": 2,
+    "lastHeartbeatAt": "2026-08-16T09:14:02Z",
+    "processingTimeSec": 1820
+  },
+  "input": {
+    "videoCodec": "hevc",
+    "audioCodec": "ac3",
+    "resolution": "1920x1080",
+    "durationSec": 3100,
+    "sourceExtension": "mkv",
+    "hasEmbeddedAudio": true,
+    "hasExternalAudio": false,
+    "hasSubtitles": false
+  },
+  "output": {},
+  "warnings": [
+    {
+      "code": "AUDIO_LANG_TAG_MISSING",
+      "stage": "PROBE",
+      "message": "Source audio track had no ISO language metadata; defaulted to 'en'.",
+      "timestamp": "2026-08-16T08:44:10Z"
+    },
+    {
+      "code": "HDR_TO_SDR_FALLBACK",
+      "stage": "TRANSCODE",
+      "message": "10-bit HEVC source detected; converted to 8-bit yuv420p for browser compatibility.",
+      "timestamp": "2026-08-16T08:44:15Z"
+    }
+  ],
+  "errors": [
+    {
+      "code": "FFMPEG_CORRUPT_FRAME",
+      "stage": "TRANSCODE",
+      "message": "FFmpeg exited with code 1 at timestamp 00:21:42: Invalid data found when processing input.",
+      "retryable": false,
+      "timestamp": "2026-08-16T09:14:05Z"
+    }
+  ],
+  "audit": {
+    "createdBy": "admin_101",
+    "updatedBy": "worker-win-02",
+    "createdAt": "2026-08-16T08:40:00Z",
+    "updatedAt": "2026-08-16T09:14:05Z",
+    "startedAt": "2026-08-16T08:43:45Z",
+    "completedAt": null,
+    "failedAt": "2026-08-16T09:14:05Z"
+  }
+}
+
+CREATE TABLE transcode_jobs (
+    id                  UUID PRIMARY KEY,
+    content_id          UUID         NOT NULL,
+    content_type        VARCHAR(30)  NOT NULL,              -- MOVIE, EPISODE, TRAILER
+    default_language    VARCHAR(10)  NOT NULL DEFAULT 'en', -- ISO 639-1 (en, hi, ta...)
+    status              VARCHAR(30)  NOT NULL,              -- UPLOADING, QUEUED, PROCESSING, FINISHED, FAILED, ABORTED
+    version             INTEGER      NOT NULL DEFAULT 0,
+
+    -- Upload Block
+    s3_upload_id        VARCHAR(255),
+    raw_s3_key          VARCHAR(500) NOT NULL,
+    file_size_bytes     BIGINT       NOT NULL,
+    file_name           VARCHAR(255),
+
+    -- Execution Block
+    worker_id           VARCHAR(100),
+    progress_percent    SMALLINT     NOT NULL DEFAULT 0,
+    retry_count         SMALLINT     NOT NULL DEFAULT 0,
+    last_heartbeat_at   TIMESTAMPTZ,
+    processing_time_sec INTEGER,
+
+    -- Structured JSONB Blocks
+    input_metadata      JSONB        NOT NULL DEFAULT '{}'::jsonb,
+    output_manifest     JSONB        NOT NULL DEFAULT '{}'::jsonb,
+    errors              JSONB        NOT NULL DEFAULT '[]'::jsonb,
+    warnings            JSONB        NOT NULL DEFAULT '[]'::jsonb,
+
+    -- Audit Block
+    created_by          VARCHAR(100) NOT NULL,
+    updated_by          VARCHAR(100) NOT NULL,
+    created_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    started_at          TIMESTAMPTZ,
+    completed_at        TIMESTAMPTZ,
+    failed_at           TIMESTAMPTZ
+);
+
+CREATE INDEX idx_jobs_watchdog ON transcode_jobs (status, last_heartbeat_at)
+    WHERE status = 'PROCESSING';
+CREATE INDEX idx_jobs_content_history ON transcode_jobs (content_id, created_at DESC);
+
+
+CREATE TABLE content_media_assets (
+    content_id                   UUID PRIMARY KEY,
+    active_job_id                UUID         NOT NULL REFERENCES transcode_jobs(id),
+    content_type                 VARCHAR(30)  NOT NULL,
+    default_language             VARCHAR(10)  NOT NULL DEFAULT 'en',
+
+    -- Fast Search/Filter Columns (Future Multi-Language Queries ke liye)
+    available_audio_languages    VARCHAR(10)[] NOT NULL DEFAULT ARRAY['en'],
+    available_subtitle_languages VARCHAR(10)[] NOT NULL DEFAULT '{}',
+
+    -- Core Streaming Columns
+    duration_sec                 INTEGER      NOT NULL,
+    streaming_type               VARCHAR(20)  NOT NULL DEFAULT 'HLS',
+    master_playlist_key          VARCHAR(500) NOT NULL,
+    default_quality              VARCHAR(20)  NOT NULL,
+
+    -- Playback JSONB Blocks
+    video_qualities              JSONB        NOT NULL DEFAULT '[]'::jsonb,
+    audio_tracks                 JSONB        NOT NULL DEFAULT '{}'::jsonb,
+    subtitles                    JSONB        NOT NULL DEFAULT '{}'::jsonb,
+    thumbnails                   JSONB        NOT NULL DEFAULT '{}'::jsonb,
+    sprite                       JSONB        NOT NULL DEFAULT '{}'::jsonb,
+    preview                      JSONB        NOT NULL DEFAULT '{}'::jsonb,
+
+    -- Audit Block
+    created_by                   VARCHAR(100) NOT NULL,
+    updated_by                   VARCHAR(100) NOT NULL,
+    created_at                   TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at                   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+-- GIN Indexes for instant language filtering (e.g., WHERE 'hi' = ANY(available_audio_languages))
+CREATE INDEX idx_media_audio_langs ON content_media_assets USING GIN (available_audio_languages);
+CREATE INDEX idx_media_sub_langs   ON content_media_assets USING GIN (available_subtitle_languages);

@@ -1,61 +1,53 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
-import Image from "next/image";
+import { useEffect, useMemo, useCallback } from "react";
+import RemoteImage from "@/components/UI/RemoteImage";
+import PreviewVideo from "@/components/UI/PreviewVideo";
 import { TitleVideoPlayerProps } from "@/types/title";
 import { getImageUrl } from "@/utils/movieHelpers";
 import { constructVideoUrl } from "@/utils/videoHelpers";
-import type { Asset, AssetType } from "@/types/movie";
+import { usePreviewHlsPlayback } from "@/hooks/video/usePreviewHlsPlayback";
+import { usePreviewVideoUrl } from "@/hooks/video/usePreviewVideoUrl";
 
 export default function VideoPlayer({
   data,
   showVideo,
-  videoLoaded,
   isMuted,
   videoRef,
   previewVideoPath,
   onVideoEnded,
   onVideoLoaded,
 }: TitleVideoPlayerProps) {
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const {
+    showPreviewVisual,
+    resetForNewSource,
+    handleVideoEnd,
+    handleFirstFrame,
+    handlePreviewPlay,
+  } = usePreviewHlsPlayback({
+    videoRef,
+    onEnded: onVideoEnded,
+    onFirstFrame: () => onVideoLoaded?.(),
+  });
 
-  const backdropUrl = getImageUrl(data.backdropPath || "", "original");
+  const resolvedPreviewUrl = usePreviewVideoUrl(
+    data,
+    Boolean(data) && !previewVideoPath,
+  );
 
-  const getVideoUrl = useCallback((assets?: Asset[]): string | null => {
-    if (!assets || assets.length === 0) return null;
-
-    const priority: AssetType[] = ["CLIP", "TEASER", "TRAILER", "PROMO", "BTS"];
-
-    for (const assetType of priority) {
-      const asset = assets.find((a) => a.type === assetType);
-      if (asset && asset.keys.length > 0) {
-        const randomIndex = Math.floor(Math.random() * asset.keys.length);
-        return constructVideoUrl(asset.keys[randomIndex].value);
-      }
+  const videoUrl = useMemo(() => {
+    if (!data) return null;
+    if (previewVideoPath) {
+      return constructVideoUrl(previewVideoPath);
     }
-
-    return null;
-  }, []);
+    return resolvedPreviewUrl;
+  }, [data, previewVideoPath, resolvedPreviewUrl]);
 
   useEffect(() => {
-    if (!data) return;
-
-    const videoSrc = previewVideoPath
-      ? constructVideoUrl(previewVideoPath)
-      : getVideoUrl(data.assets);
-
-    // Video fade reset when source changes; this intentionally precedes
-    // subsequent async src assignment to preserve the crossfade effect.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsVideoPlaying(false);
-    if (videoSrc) {
-      setVideoUrl(videoSrc);
-      return;
+    if (videoUrl) {
+      resetForNewSource();
     }
-
-    setVideoUrl(null);
-  }, [data, getVideoUrl, previewVideoPath]);
+  }, [videoUrl, resetForNewSource]);
 
   useEffect(() => {
     if (videoRef?.current) {
@@ -63,51 +55,40 @@ export default function VideoPlayer({
     }
   }, [isMuted, videoRef]);
 
-  const handleVideoEnd = useCallback(() => {
-    setIsVideoPlaying(false);
-    if (onVideoEnded) {
-      onVideoEnded();
+  const handlePlay = useCallback(() => {
+    handlePreviewPlay();
+    const currentTime = videoRef?.current?.currentTime ?? 0;
+    if (currentTime > 0) {
+      onVideoLoaded?.();
     }
-  }, [onVideoEnded]);
+  }, [handlePreviewPlay, onVideoLoaded, videoRef]);
 
-  const handleCanPlay = useCallback(() => {
-    setIsVideoPlaying(true);
-    if (onVideoLoaded) {
-      onVideoLoaded();
-    }
-  }, [onVideoLoaded]);
+  const backdropUrl = getImageUrl(data.backdropPath || "", "original");
 
   return (
     <>
-      {/* Backdrop Image */}
-      {backdropUrl ? (
-        <Image
-          className={`absolute inset-0 w-full h-full object-cover brightness-[60%] transition-opacity duration-[1500ms] ease-in-out ${
-            isVideoPlaying ? "opacity-0" : "opacity-100"
-          }`}
-          src={backdropUrl}
-          alt={`${data.title ?? ""} backdrop`}
-          width={1920}
-          height={1080}
-        />
-      ) : (
-        <div className="absolute inset-0 w-full h-full bg-zinc-900" />
-      )}
+      <RemoteImage
+        className={`absolute inset-0 w-full h-full object-cover object-center brightness-[60%] transition-opacity duration-[1500ms] ease-in-out ${
+          showPreviewVisual ? "opacity-0" : "opacity-100"
+        }`}
+        src={backdropUrl || null}
+        alt={`${data.title ?? ""} backdrop`}
+        fill
+        sizes="100vw"
+        priority
+        fallbackClassName="rounded-none bg-zinc-900"
+      />
 
-      {/* Video Player */}
-      {videoUrl && (
-        <video
+      {showVideo && videoUrl && (
+        <PreviewVideo
           ref={videoRef}
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-[1500ms] ease-in-out ${
-            isVideoPlaying ? "opacity-100" : "opacity-0"
-          }`}
           src={videoUrl}
-          autoPlay
           muted={isMuted}
-          playsInline
-          disablePictureInPicture
-          onLoadedData={handleCanPlay}
-          onCanPlay={handleCanPlay}
+          className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-[1500ms] ease-in-out ${
+            showPreviewVisual ? "opacity-100" : "opacity-0"
+          }`}
+          onPlay={handlePlay}
+          onTimeUpdate={handleFirstFrame}
           onEnded={handleVideoEnd}
         />
       )}

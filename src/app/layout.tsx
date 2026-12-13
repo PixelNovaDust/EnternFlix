@@ -39,14 +39,6 @@ const structuredData = {
       description: siteConfig.description,
       publisher: { "@id": `${siteConfig.url}#organization` },
       inLanguage: siteConfig.locale.replace("_", "-"),
-      potentialAction: {
-        "@type": "SearchAction",
-        target: {
-          "@type": "EntryPoint",
-          urlTemplate: `${getAbsoluteUrl("/search")}?q={search_term_string}`,
-        },
-        "query-input": "required name=search_term_string",
-      },
     },
   ],
 };

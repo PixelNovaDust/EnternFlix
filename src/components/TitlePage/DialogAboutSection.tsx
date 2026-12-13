@@ -1,6 +1,7 @@
 "use client";
 
 import { DialogAboutSectionProps } from "@/types/title";
+import { getContentRatingDescription } from "@/constants/contentRating";
 import { getContentRating } from "@/utils/contentHelpers";
 import type { Movie } from "@/types/movie";
 
@@ -22,11 +23,10 @@ export default function DialogAboutSection({
 }: DialogAboutSectionProps) {
   const rating = movieData
     ? getContentRating(movieData)
-    : contentRating === "18_PLUS"
-      ? "A 18+"
-      : contentRating === "21_PLUS"
-        ? "A 21+"
-        : "U/A 16+";
+    : getContentRating({ id: "", backdropPath: null, contentRating });
+  const ratingDescription = getContentRatingDescription(
+    movieData?.contentRating ?? contentRating,
+  );
 
   const formatReleaseDate = (date?: string) => {
     if (!date) return null;
@@ -78,7 +78,7 @@ export default function DialogAboutSection({
       </h2>
 
       <div className="space-y-2">
-        {/* Release Date */}
+        {}
         {formattedDate && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Release Date: </span>
@@ -86,7 +86,7 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {/* Original Language */}
+        {}
         {formattedLanguage && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Original Language: </span>
@@ -94,7 +94,7 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {/* Origin Country */}
+        {}
         {formattedCountries && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Origin Country: </span>
@@ -102,7 +102,7 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {/* Production Companies */}
+        {}
         {productionCompanies && productionCompanies.length > 0 && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Studio: </span>
@@ -124,7 +124,7 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {/* Cast */}
+        {}
         {casts && casts.length > 0 && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Cast: </span>
@@ -146,7 +146,7 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {/* Genres */}
+        {}
         {genres && genres.length > 0 && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Genres: </span>
@@ -157,8 +157,9 @@ export default function DialogAboutSection({
                     onClick={() =>
                       onExploreClick?.(
                         genre.id.toString(),
-                        `${genre.name}`,
+                        genre.name,
                         false,
+                        "genres",
                       )
                     }
                     className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
@@ -172,7 +173,7 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {/* Tags */}
+        {}
         {tags && tags.length > 0 && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Tags: </span>
@@ -181,7 +182,12 @@ export default function DialogAboutSection({
                 <span key={`${tag.id}-${index}`}>
                   <button
                     onClick={() =>
-                      onExploreClick?.(tag.id.toString(), tag.name, false)
+                      onExploreClick?.(
+                        tag.id.toString(),
+                        tag.name,
+                        false,
+                        "tags",
+                      )
                     }
                     className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
                   >
@@ -194,18 +200,22 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {/* Mood Tags */}
         {moodTags && moodTags.length > 0 && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">
-              This {isTV ? "Show" : "Movie"} Is:{" "}
+              This {isTV ? "Show" : "Movie"} Is{" "}
             </span>
             <span className="text-white/80">
               {moodTags.map((tag, index) => (
                 <span key={`${tag.id}-${index}`}>
                   <button
                     onClick={() =>
-                      onExploreClick?.(tag.id.toString(), tag.name, false)
+                      onExploreClick?.(
+                        tag.id.toString(),
+                        tag.name,
+                        false,
+                        "tags",
+                      )
                     }
                     className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
                   >
@@ -218,7 +228,6 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {/* Maturity Rating */}
         <div className="text-xs sm:text-sm">
           <span className="text-gray-400">Maturity Rating: </span>
           <div className="inline-flex items-center gap-2 mt-1">
@@ -226,13 +235,11 @@ export default function DialogAboutSection({
               {rating}
             </span>
           </div>
-          <p className="text-white/90 text-[11px] sm:text-xs mt-2 leading-relaxed">
-            {contentRating === "21_PLUS"
-              ? "Suitable for persons aged 21 and above"
-              : contentRating === "18_PLUS"
-                ? "Suitable for persons aged 18 and above"
-                : "Suitable for persons aged 16 and above and under parental guidance for people under age of 16"}
-          </p>
+          {ratingDescription && (
+            <p className="text-white/90 italic text-[11px] sm:text-xs mt-2 leading-relaxed">
+              &ldquo;{ratingDescription}&rdquo;
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -54,7 +54,6 @@ JSON-LD is emitted server-side; never inject user input without the schema valid
 
 - `/` (redirects to `/browse`, kept for crawler discovery)
 - `/browse` and curated subpaths (`/recent`, `/latest`, `/popular`, `/trending`, `/movies`, `/tv-shows`)
-- `/browse/genre/{id}` for each known genre
 
 Excluded by design:
 

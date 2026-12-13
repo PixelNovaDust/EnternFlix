@@ -91,7 +91,7 @@ function DialogEpisodesList({
           </div>
         </div>
 
-        {/* Show More/Less Button */}
+        {}
         {hasMoreEpisodes && (
           <div className="relative my-2 py-2">
             <div className="absolute left-0 right-0 top-1/2 h-px -translate-y-1/2 bg-white/20" />

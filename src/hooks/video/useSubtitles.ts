@@ -41,8 +41,7 @@ export function useSubtitles(
       .catch((err) => {
         logger.error("Failed to load subtitles:", err);
       });
-    // Only depend on selectedTrackId to avoid infinite loop
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [selectedTrackId]);
 
   useEffect(() => {
@@ -57,7 +56,7 @@ export function useSubtitles(
     if (subtitle !== currentSubtitle) {
       setCurrentSubtitle(subtitle);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [currentTime, subtitleCues]);
 
   return { currentSubtitle };

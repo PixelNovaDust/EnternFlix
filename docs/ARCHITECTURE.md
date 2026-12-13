@@ -57,8 +57,7 @@ src/app/
     │   ├── popular/
     │   ├── trending/
     │   ├── movies/
-    │   ├── tv-shows/
-    │   └── genre/[id]/     dynamic genre filter
+    │   └── tv-shows/
     ├── search/page.tsx     query param `?q=`
     └── watch/page.tsx      query params `?id=&type=`
 ```
@@ -77,7 +76,7 @@ sequenceDiagram
 
     C->>H: useTitle(id)
     H->>S: fetchTitleData(id)
-    S->>A: GET /content/{id}
+    S->>A: GET /contents/{id}
     A->>B: HTTP GET
     B-->>A: JSON
     A-->>S: response.data

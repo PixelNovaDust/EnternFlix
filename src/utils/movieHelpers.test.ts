@@ -43,6 +43,12 @@ describe("getImageUrl", () => {
       "https://cdn.example.test/posters/x.jpg",
     );
   });
+
+  it("preserves absolute image URLs returned by the API", () => {
+    expect(getImageUrl("https://images.example.test/person.jpg")).toBe(
+      "https://images.example.test/person.jpg",
+    );
+  });
 });
 
 describe("getReleaseYear", () => {

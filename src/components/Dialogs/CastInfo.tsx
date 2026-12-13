@@ -1,22 +1,16 @@
 "use client";
 
-import MovieGrid from "@/components/UI/MovieGrid";
-import type { Movie } from "@/types/movie";
-import { usePerson } from "@/hooks/api/usePerson";
+import SocialLinks from "@/components/Social/SocialLinks";
+import type { Person } from "@/types/movie";
+import type { SocialAccount } from "@/types/social";
 import { useMemo, memo } from "react";
 
-const BIO_PREVIEW_LENGTH = 150;
-
 interface CastInfoProps {
-  castId: string;
   castName: string;
-  movies: Movie[];
-  onMovieClick: (movieId: number | string) => void;
+  personData?: Person;
 }
 
-function CastInfo({ castId, castName, movies, onMovieClick }: CastInfoProps) {
-  const { data: personData } = usePerson(castId);
-
+function CastInfo({ castName, personData }: CastInfoProps) {
   const handleScrollToAbout = useMemo(
     () => () => {
       const aboutSection = document.getElementById("about-section");
@@ -41,51 +35,48 @@ function CastInfo({ castId, castName, movies, onMovieClick }: CastInfoProps) {
     [],
   );
 
-  // React Compiler cannot preserve this memoization because the inferred
-  // dep is the broader `personData` while we want fine-grained
-  // `personData?.birthDate`. Manual memo retained — `formatDate` constructs
-  // a Date and a localised string which is wasteful per render, and we want
-  // recompute only when `birthDate` changes, not the whole personData object.
   const formattedBirthDate = useMemo(
-    // eslint-disable-next-line react-hooks/preserve-manual-memoization
+
     () => (personData?.birthDate ? formatDate(personData.birthDate) : null),
     [personData?.birthDate, formatDate],
   );
 
-  const truncatedBio = (() => {
-    if (!personData?.bio) return null;
-    if (personData.bio.length <= 150) return personData.bio;
-
-    return personData.bio.slice(0, 150).trimEnd();
-  })();
+  const socialAccounts: SocialAccount[] =
+    personData?.socialPresence?.flatMap((account) =>
+      account.platformSlug
+        ? [
+            {
+              platformId:
+                account.platformId != null
+                  ? String(account.platformId)
+                  : undefined,
+              platformSlug: account.platformSlug,
+              username: account.username,
+              verified: account.verified,
+              available: account.available,
+            },
+          ]
+        : [],
+    ) ?? [];
 
   return (
     <>
-      {/* Movie Grid - Always visible */}
-      <MovieGrid
-        movies={movies}
-        onMovieClick={onMovieClick}
-        columns={4}
-        disableHover={true}
-        disableAnimation={true}
-      />
-
-      {/* Info Content - Only show when data is loaded */}
+      {}
       {personData && (
         <div className="bg-zinc-900">
           <div className="px-4 md:px-16 py-8">
-            {/* Bio and Quick Info Grid */}
+            {}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              {/* Left Column - Bio */}
+              {}
               {personData.bio && (
                 <div>
                   <p className="text-white/80 text-xs sm:text-sm md:text-[15px] leading-relaxed">
-                    {truncatedBio}
+                    {personData.bio}
                   </p>
                 </div>
               )}
 
-              {/* Right Column - Quick Info */}
+              {}
               <div className="space-y-1.5 sm:space-y-2">
                 {personData.aliases && personData.aliases.length > 0 && (
                   <div className="text-xs sm:text-sm">
@@ -166,9 +157,9 @@ function CastInfo({ castId, castName, movies, onMovieClick }: CastInfoProps) {
                     <span className="text-gray-400">Tags: </span>
                     <span className="text-white/80">
                       {personData.tags.slice(0, 3).map((tag, index) => (
-                        <span key={tag.id}>
+                        <span key={tag}>
                           <button className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors">
-                            {tag.name}
+                            {tag}
                           </button>
                           {index < Math.min(personData.tags!.length, 3) - 1 &&
                             ", "}
@@ -191,7 +182,7 @@ function CastInfo({ castId, castName, movies, onMovieClick }: CastInfoProps) {
               </div>
             </div>
 
-            {/* About Section */}
+            {}
             <div id="about-section" className="mt-12">
               <h2 className="text-white/80 text-lg sm:text-xl mb-4 sm:mb-6">
                 About{" "}
@@ -262,6 +253,33 @@ function CastInfo({ castId, castName, movies, onMovieClick }: CastInfoProps) {
                   </div>
                 )}
 
+                {personData.legalName && (
+                  <div className="text-xs sm:text-sm">
+                    <span className="text-gray-400">Legal Name: </span>
+                    <span className="text-white/80">
+                      {personData.legalName}
+                    </span>
+                  </div>
+                )}
+
+                {personData.roles && personData.roles.length > 0 && (
+                  <div className="text-xs sm:text-sm">
+                    <span className="text-gray-400">Roles: </span>
+                    <span className="text-white/80">
+                      {personData.roles.join(", ")}
+                    </span>
+                  </div>
+                )}
+
+                {personData.lastActiveYear && (
+                  <div className="text-xs sm:text-sm">
+                    <span className="text-gray-400">Last Active: </span>
+                    <span className="text-white/80">
+                      {personData.lastActiveYear}
+                    </span>
+                  </div>
+                )}
+
                 {personData.measurements?.bodyType && (
                   <div className="text-xs sm:text-sm">
                     <span className="text-gray-400">Body Type: </span>
@@ -316,9 +334,9 @@ function CastInfo({ castId, castName, movies, onMovieClick }: CastInfoProps) {
                     <span className="text-gray-400">Categories: </span>
                     <span className="text-white/80">
                       {personData.categories.map((category, index) => (
-                        <span key={category.id}>
+                        <span key={category}>
                           <button className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors">
-                            {category.name}
+                            {category}
                           </button>
                           {index < personData.categories!.length - 1 && ", "}
                         </span>
@@ -333,9 +351,9 @@ function CastInfo({ castId, castName, movies, onMovieClick }: CastInfoProps) {
                       <span className="text-gray-400">Specialties: </span>
                       <span className="text-white/80">
                         {personData.specialties.map((specialty, index) => (
-                          <span key={specialty.id}>
+                          <span key={specialty}>
                             <button className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors">
-                              {specialty.name}
+                              {specialty}
                             </button>
                             {index < personData.specialties!.length - 1 && ", "}
                           </span>
@@ -354,14 +372,33 @@ function CastInfo({ castId, castName, movies, onMovieClick }: CastInfoProps) {
                     </div>
                   )}
 
+                {personData.career?.details && (
+                  <div className="text-xs sm:text-sm">
+                    <span className="text-gray-400">Career: </span>
+                    <span className="text-white/80">
+                      {personData.career.details}
+                    </span>
+                  </div>
+                )}
+
+                {personData.career?.highlights &&
+                  personData.career.highlights.length > 0 && (
+                    <div className="text-xs sm:text-sm">
+                      <span className="text-gray-400">Career Highlights: </span>
+                      <span className="text-white/80">
+                        {personData.career.highlights.join(", ")}
+                      </span>
+                    </div>
+                  )}
+
                 {personData.tags && personData.tags.length > 0 && (
                   <div className="text-xs sm:text-sm">
                     <span className="text-gray-400">Tags: </span>
                     <span className="text-white/80">
                       {personData.tags.map((tag, index) => (
-                        <span key={tag.id}>
+                        <span key={tag}>
                           <button className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors">
-                            {tag.name}
+                            {tag}
                           </button>
                           {index < personData.tags!.length - 1 && ", "}
                         </span>
@@ -371,6 +408,8 @@ function CastInfo({ castId, castName, movies, onMovieClick }: CastInfoProps) {
                 )}
               </div>
             </div>
+
+            <SocialLinks accounts={socialAccounts} className="mt-8" />
           </div>
         </div>
       )}

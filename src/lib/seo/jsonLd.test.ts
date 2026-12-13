@@ -23,14 +23,14 @@ const movie: Movie = {
   casts: [{ id: "c1", name: "Actor One" }],
   studios: [{ id: "s1", name: "Studio One" }],
   originCountry: ["US"],
-  contentRating: "18_PLUS",
+  contentRating: "ADULT_18_PLUS",
 };
 
 const series: Movie = {
   ...movie,
   id: "tv1",
   title: "Test Series",
-  contentType: "TV",
+  contentType: "EPISODE",
   firstAirDate: "2023-03-01",
   lastAirDate: "2024-06-01",
   numberOfSeasons: 2,

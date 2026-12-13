@@ -6,6 +6,7 @@ import { useDropdown } from "@/hooks/ui/useDropdown";
 export interface SortOption {
   value: string;
   label: string;
+  direction?: "asc" | "desc";
 }
 
 interface SortDropdownProps {
@@ -15,8 +16,43 @@ interface SortDropdownProps {
   buttonLabel?: string;
   ariaLabel?: string;
   showOptionIcon?: boolean;
+  optionIconMode?: "default" | "direction";
   isOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
+}
+
+function DirectionOptionIcon({ direction }: { direction: "asc" | "desc" }) {
+  if (direction === "asc") {
+    return (
+      <svg
+        viewBox="0 0 16 16"
+        width="12"
+        height="12"
+        fill="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M8 4L4 9H12L8 4Z"
+          fill="currentColor"
+        />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="12"
+      height="12"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M8 12L4 7H12L8 12Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
 }
 
 function OptionIcon({ isActive }: { isActive: boolean }) {
@@ -66,13 +102,13 @@ export default function SortDropdown({
   buttonLabel = "Sort By",
   ariaLabel = "Select sort",
   showOptionIcon = true,
+  optionIconMode = "default",
   isOpen: externalIsOpen,
   onOpenChange,
 }: SortDropdownProps) {
   const [internalIsOpen, setInternalIsOpen] = useState(false);
   const listboxId = `sort-dropdown-${buttonLabel.toLowerCase().replace(/\s+/g, "-")}`;
 
-  // Use external state if provided, otherwise use internal state
   const isOpen = externalIsOpen !== undefined ? externalIsOpen : internalIsOpen;
 
   const handleToggleOpen = () => {
@@ -137,8 +173,17 @@ export default function SortDropdown({
                   aria-selected={isActive ? "true" : "false"}
                 >
                   {showOptionIcon && (
-                    <span className="text-white/70">
-                      <OptionIcon isActive={isActive} />
+                    <span
+                      className={
+                        isActive ? "text-white" : "text-white/60"
+                      }
+                    >
+                      {optionIconMode === "direction" &&
+                      option.direction ? (
+                        <DirectionOptionIcon direction={option.direction} />
+                      ) : (
+                        <OptionIcon isActive={isActive} />
+                      )}
                     </span>
                   )}
                   <span className="whitespace-nowrap">{option.label}</span>

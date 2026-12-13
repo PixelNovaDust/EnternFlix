@@ -1,24 +1,26 @@
+export interface PaginationMeta {
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
-  status: number;
+  status?: number;
+  code?: string;
   message: string;
   data: T | null;
-  error: ApiErrorEnvelope | null;
+  error?: ApiErrorEnvelope | null;
   path?: string;
   requestId?: string;
   request_id?: string;
   timestamp: string;
-}
-
-export interface EntityRef {
-  id: string;
-  name?: string;
-}
-
-export interface PagedData<T> {
-  items: T[];
-  nextCursor?: string;
-  count: number;
+  meta?: {
+    pagination?: Partial<PaginationMeta>;
+  };
 }
 
 export interface PaginatedResponse<T> {

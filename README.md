@@ -51,27 +51,28 @@ App runs at `http://localhost:3000`. App routes redirect `/` → `/browse`.
 
 ## Scripts
 
-| Command                  | Purpose                                  |
-| ------------------------ | ---------------------------------------- |
-| `npm run dev`            | Dev server (Turbopack, HMR)              |
-| `npm run build`          | Production build (standalone output)     |
-| `npm start`              | Run built standalone server              |
-| `npm run lint`           | ESLint                                   |
-| `npm run lint:fix`       | ESLint with autofix                      |
-| `npm run typecheck`      | `tsc --noEmit`                           |
-| `npm run format`         | Prettier write                           |
-| `npm run format:check`   | Prettier check                           |
-| `npm run test`           | Vitest single run                        |
-| `npm run test:watch`     | Vitest watch                             |
-| `npm run test:coverage`  | Coverage report (`coverage/`)            |
-| `npm run audit:ci`       | Production dependency audit              |
-| `npm run ci`             | Lint + format + typecheck + test + build |
-| `npm run analyze`        | Build with `@next/bundle-analyzer`       |
-| `npm run a11y:checklist` | Print accessibility QA checklist         |
-| `npm run docker:build`   | Build container image                    |
-| `npm run docker:up`      | Start via docker-compose                 |
-| `npm run docker:down`    | Stop docker-compose                      |
-| `npm run docker:logs`    | Tail container logs                      |
+| Command                  | Purpose                                      |
+| ------------------------ | -------------------------------------------- |
+| `npm run dev`            | Dev server (Turbopack, HMR)                  |
+| `npm run build`          | Production build (standalone output)         |
+| `npm start`              | Run built standalone server                  |
+| `npm run lint`           | ESLint                                       |
+| `npm run lint:fix`       | ESLint with autofix                          |
+| `npm run typecheck`      | `tsc --noEmit`                               |
+| `npm run format`         | Prettier write                               |
+| `npm run format:check`   | Prettier check                               |
+| `npm run test`           | Vitest single run                            |
+| `npm run test:watch`     | Vitest watch                                 |
+| `npm run test:coverage`  | Coverage report (`coverage/`)                |
+| `npm run audit:ci`       | Production dependency audit                  |
+| `npm run ci`             | Lint + format + typecheck + test + build     |
+| `npm run analyze`        | Build with `@next/bundle-analyzer`           |
+| `npm run a11y:checklist` | Print accessibility QA checklist             |
+| `npm run docker:build`   | Build the tagged image (`vX.Y.Z-<sha>`)      |
+| `npm run docker:dev`     | Build + run via `docker-compose.dev.yml`     |
+| `npm run docker:up`      | Run a pre-built image (`docker-compose.yml`) |
+| `npm run docker:down`    | Stop docker-compose                          |
+| `npm run docker:logs`    | Tail container logs                          |
 
 ## Environment
 

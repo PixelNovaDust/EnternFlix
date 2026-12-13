@@ -1,11 +1,4 @@
-/**
- * Branding + SEO defaults. Template consumers should rebrand by editing this
- * file and (where required) the matching `NEXT_PUBLIC_*` environment values.
- *
- * `url` is driven by `NEXT_PUBLIC_SITE_URL` so the same build can be promoted
- * across environments (preview, staging, production) without code changes.
- * The hardcoded fallback keeps local dev and existing tests deterministic.
- */
+
 const FALLBACK_SITE_URL = "https://enternflix.vercel.app";
 
 const rawSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;

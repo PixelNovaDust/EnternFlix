@@ -1,9 +1,26 @@
-export interface AudioTrack {
+export interface PlaybackInfo {
+  casts: Array<{ id: string; name: string }>;
+  overview: string;
+  title: string;
+}
+
+export interface VideoQuality {
+  name: string;
+  resolution: string;
+  playlist: string;
+}
+
+export interface PlaybackAudioTrack {
   id: string;
   label: string;
   language: string;
-  bitrate: string;
-  default: boolean;
+  isDefault: boolean;
+  playlist: string;
+}
+
+export interface PlaybackThumbnail {
+  path: string;
+  isPrimary: boolean;
 }
 
 export interface SubtitleTrack {
@@ -15,47 +32,26 @@ export interface SubtitleTrack {
   default: boolean;
 }
 
-export interface CastMember {
-  id: string;
-  name: string;
-}
-
-export interface PlaybackInfo {
-  casts: CastMember[];
-  overview: string;
-  title: string;
-}
-
 export interface PlaybackData {
-  info?: PlaybackInfo;
   durationSec: number;
+  defaultLanguage?: string;
+  maxResolution?: string;
   streaming: {
     type: string;
     masterPlaylist: string;
   };
   video: {
-    qualities: string[];
+    qualities: VideoQuality[];
     defaultQuality: string;
   };
   audio: {
-    tracks: AudioTrack[];
-    defaultTrackId: string;
+    defaultLanguage?: string;
+    tracks: PlaybackAudioTrack[];
   };
+  thumbnails: PlaybackThumbnail[];
+  info?: PlaybackInfo;
   subtitles?: {
     tracks: SubtitleTrack[];
     defaultTrackId: string | null;
   };
-  preview: {
-    durationSec?: number;
-    url: string;
-  };
-  thumbnails: {
-    items: string[];
-  };
-  sprite: {
-    image: string;
-    vtt: string;
-  };
 }
-
-export type PlaybackResponse = import("@/types/api").ApiResponse<PlaybackData>;
