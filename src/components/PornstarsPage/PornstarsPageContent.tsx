@@ -7,7 +7,7 @@ import PersonSortDirectionButton from "@/components/PornstarsPage/PersonSortDire
 import PersonSortDropdown from "@/components/PornstarsPage/PersonSortDropdown";
 import PersonGrid from "@/components/People/PersonGrid";
 import { usePersonsSearch } from "@/hooks/api/useMovies";
-import { useDialogManager } from "@/hooks/ui/useDialogManager";
+import { useDialogActions } from "@/hooks/ui/useDialogManager";
 import {
   buildPersonSortSearchParams,
   parsePersonListSortFromParams,
@@ -17,6 +17,11 @@ import {
   type PersonSortDirection,
 } from "@/constants/personSearchSort";
 import { cn } from "@/utils/cn";
+import type { PersonListItem } from "@/types/movie";
+import { usePrefetchPersonList } from "@/hooks/api/usePrefetchPersonList";
+import { useInfiniteScrollSentinel } from "@/hooks/ui/useInfiniteScrollSentinel";
+import { warmCastDialogChunk } from "@/lib/query/prefetchPersonDetail";
+import { getImageUrl } from "@/utils/movieHelpers";
 
 const STICKY_TOOLBAR_HEIGHT_PX = 68;
 
@@ -38,12 +43,17 @@ export default function PornstarsPageContent() {
     isFetchingNextPage,
     isLoading,
     isFetching,
+    isError,
+    error,
+    refetch,
   } = usePersonsSearch("", sort, direction, true);
 
   const people = useMemo(() => {
     if (!peopleData?.pages) return [];
     return peopleData.pages.flatMap((page) => page.results);
   }, [peopleData]);
+
+  usePrefetchPersonList(people, `${sort}:${direction}`);
 
   const totalCount =
     peopleData?.pages?.[0]?.pagination.totalElements ?? people.length;
@@ -52,7 +62,7 @@ export default function PornstarsPageContent() {
   const isResultsRefetching =
     isFetching && !isFetchingNextPage && people.length > 0;
 
-  const { openCastDialog } = useDialogManager();
+  const { openCastDialog } = useDialogActions();
 
   const applyPersonSort = useCallback(
     (nextSort: PersonListSort, nextDirection: PersonSortDirection) => {
@@ -83,11 +93,21 @@ export default function PornstarsPageContent() {
   }, [applyPersonSort, direction, directionEnabled, sort]);
 
   const handlePersonClick = useCallback(
-    (personId: string, personName: string) => {
-      openCastDialog(personId, personName, undefined, 10001);
+    (person: PersonListItem) => {
+      openCastDialog(
+        person.id,
+        person.name,
+        getImageUrl(person.profile ?? null) || undefined,
+        10001,
+        { seedPerson: person },
+      );
     },
     [openCastDialog],
   );
+
+  useEffect(() => {
+    warmCastDialogChunk();
+  }, []);
 
   useEffect(() => {
     const element = heroTitleRef.current;
@@ -115,29 +135,17 @@ export default function PornstarsPageContent() {
     };
   }, []);
 
-  useEffect(() => {
-    const element = loadMoreRef.current;
-    if (!element || !hasNextPage) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && !isFetchingNextPage) {
-          fetchNextPage();
-        }
-      },
-      { rootMargin: "0px 0px 240px 0px", threshold: 0 },
-    );
-
-    observer.observe(element);
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  useInfiniteScrollSentinel({
+    loadMoreRef,
+    hasNextPage: Boolean(hasNextPage),
+    isFetchingNextPage,
+    fetchNextPage,
+    enabled: !isInitialLoading && !isError && people.length > 0,
+  });
 
   return (
     <PageLayout showBanner={false} reserveTopPaddingWhenNoBanner={false}>
-      <section className="relative z-10 pt-16 md:pt-20 bg-zinc-900 min-h-screen">
+      <section className="relative z-10 pt-16 md:pt-20 bg-zinc-900 flex-1 w-full">
         <header
           ref={heroTitleRef}
           className="relative px-4 sm:px-6 md:px-16 pt-6 pb-4 text-center"
@@ -201,17 +209,45 @@ export default function PornstarsPageContent() {
           </div>
         </div>
 
-        <div className="px-4 sm:px-6 md:px-16 pb-10 pt-2">
-          <PersonGrid
-            people={people}
-            onPersonClick={handlePersonClick}
-            onCardHover={() => setSortDropdownOpen(false)}
-            isLoading={isInitialLoading}
-            isRefetching={isResultsRefetching}
-            loadMoreRef={loadMoreRef}
-            hasNextPage={hasNextPage ?? false}
-            isFetchingNextPage={isFetchingNextPage}
-          />
+        <div className="px-3 sm:px-5 md:px-10 lg:px-14 xl:px-16 pt-1 sm:pt-2 pb-20 sm:pb-24 md:pb-28 lg:pb-32">
+          {isError && people.length === 0 ? (
+            <div className="py-16 text-center">
+              <p className="text-zinc-300 text-lg mb-2">
+                Could not load performers right now.
+              </p>
+              <p className="text-zinc-500 text-sm mb-6 max-w-md mx-auto">
+                {error instanceof Error
+                  ? error.message
+                  : "Check that the API is running and reachable."}
+              </p>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                className="px-5 py-2 rounded bg-white text-black text-sm font-medium hover:bg-zinc-200 transition-colors"
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            <>
+              <PersonGrid
+                people={people}
+                onPersonClick={handlePersonClick}
+                onCardHover={() => setSortDropdownOpen(false)}
+                isLoading={isInitialLoading}
+                isRefetching={isResultsRefetching}
+                isFetchingNextPage={isFetchingNextPage}
+                virtualize={people.length >= 48}
+              />
+              {hasNextPage ? (
+                <div
+                  ref={loadMoreRef}
+                  className="h-px w-full"
+                  aria-hidden="true"
+                />
+              ) : null}
+            </>
+          )}
         </div>
       </section>
     </PageLayout>

@@ -9,10 +9,7 @@ interface AppConfig {
   isTest: boolean;
   logLevel: LogLevel;
   app: {
-
     version: string;
-
-    deployEnv: string;
   };
   http: {
     timeoutMs: number;
@@ -23,6 +20,7 @@ interface AppConfig {
   };
   images: {
     extraHosts: string[];
+    remoteHostWildcard: string;
   };
 }
 
@@ -79,7 +77,6 @@ export const config: AppConfig = {
   ),
   app: {
     version: withDefault(process.env.NEXT_PUBLIC_APP_VERSION, ""),
-    deployEnv: withDefault(process.env.NEXT_PUBLIC_APP_ENV, ""),
   },
   http: {
 
@@ -97,8 +94,11 @@ export const config: AppConfig = {
     ),
   },
   images: {
-
     extraHosts: parseList(process.env.NEXT_PUBLIC_IMAGE_HOSTS),
+    remoteHostWildcard: withDefault(
+      process.env.NEXT_PUBLIC_IMAGE_REMOTE_HOST_WILDCARD,
+      "",
+    ),
   },
 };
 

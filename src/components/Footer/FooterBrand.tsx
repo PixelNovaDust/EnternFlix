@@ -4,7 +4,6 @@ import { DynamicIcon as Icon } from "@/utils/dynamicImports";
 export default function FooterBrand() {
   return (
     <div className="flex flex-col items-center space-y-6">
-      {}
       <img
         src="/logo.png"
         height={90}

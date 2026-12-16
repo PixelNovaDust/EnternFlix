@@ -13,6 +13,8 @@ export type MediaType = "movie" | "tv";
 export interface TitleData {
   content: Movie;
   mediaType: MediaType;
+  /** Placeholder from card/list cache — must refetch full detail before treating as complete. */
+  seededFromList?: boolean;
 }
 
 export async function fetchTitleData(id: string): Promise<TitleData> {

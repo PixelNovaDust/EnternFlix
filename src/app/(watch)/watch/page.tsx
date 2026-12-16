@@ -5,6 +5,8 @@ import { createPageMetadata } from "@/lib/seo/metadata";
 import { JsonLd, buildTitleJsonLd } from "@/lib/seo/jsonLd";
 import { parseWatchQueryType } from "@/constants/contentTypes";
 import { fetchTitleData } from "@/services/content/titleContent";
+import { playbackInfoFromContent } from "@/lib/watch/playbackInfo";
+import type { PlaybackInfo } from "@/types/playback";
 
 const getTitle = cache(fetchTitleData);
 
@@ -36,7 +38,7 @@ export async function generateMetadata({ searchParams }: WatchPageProps) {
           content.overview?.trim() || `Stream ${content.title} on EnternFlix.`;
       }
     } catch {
-
+      // keep defaults
     }
   }
 
@@ -61,11 +63,14 @@ export default async function WatchPage({ searchParams }: WatchPageProps) {
   }
 
   let titleJsonLd: ReturnType<typeof buildTitleJsonLd> | null = null;
+  let initialPlaybackInfo: PlaybackInfo | undefined;
+
   try {
     const { content, mediaType } = await getTitle(id);
     titleJsonLd = buildTitleJsonLd(content, mediaType);
+    initialPlaybackInfo = playbackInfoFromContent(content);
   } catch {
-
+    // overlay falls back to client title fetch if needed
   }
 
   return (
@@ -76,6 +81,7 @@ export default async function WatchPage({ searchParams }: WatchPageProps) {
         contentType={type}
         seasonId={seasonId}
         episodeId={episodeId}
+        initialPlaybackInfo={initialPlaybackInfo}
       />
     </>
   );

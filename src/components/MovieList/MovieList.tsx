@@ -8,11 +8,10 @@ import { Movie } from "@/types/movie";
 import {
   DynamicScrollButton as ScrollButton,
   DynamicMovieListRow as MovieListRow,
-  DynamicMovieListHeader as MovieListHeader,
 } from "@/utils/dynamicImports";
-import { useDialogManager } from "@/hooks/ui/useDialogManager";
+import MovieListHeader from "@/components/MovieList/MovieListHeader";
+import { useDialogActions, useDialogIsOpen } from "@/hooks/ui/useDialogManager";
 import { useMovieScroll } from "@/hooks/ui/useMovieScroll";
-import { useDialogBodyScroll } from "@/hooks/ui/useDialogBodyScroll";
 import { useBodyOverflow } from "@/hooks/ui/useBodyOverflow";
 import { useHoverState } from "@/hooks/ui/useHoverState";
 import MovieListSkeleton from "@/components/MovieList/MovieListSkeleton";
@@ -21,19 +20,21 @@ import { getDiscoverExploreParams } from "@/services/content/exploreContent";
 const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showLeftButton, setShowLeftButton] = useState(false);
-  const [showRightButton, setShowRightButton] = useState(true);
+  const [showRightButton, setShowRightButton] = useState(false);
+  const [rowHasOverflow, setRowHasOverflow] = useState(false);
   const [showExploreButton, setShowExploreButton] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(false);
 
-  const { data: response, error, isLoading } = useDiscoverRow(hookName);
-  const { dialogState, openExploreDialog, openInfoDialog } = useDialogManager();
+  const { data: response, error, isLoading, refetch, isFetching } =
+    useDiscoverRow(hookName);
+  const isDialogOpen = useDialogIsOpen();
+  const { openExploreDialog, openInfoDialog } = useDialogActions();
 
   const movies = useMemo(() => response?.results || [], [response?.results]);
   const listMovies = useMemo(() => movies.slice(0, 20), [movies]);
 
-  const { setOverflowVisible, setOverflowHidden } = useBodyOverflow(
-    dialogState.isOpen,
-  );
+  const { setOverflowVisible, setOverflowHidden } =
+    useBodyOverflow(isDialogOpen);
 
   const {
     isHovered: showButtons,
@@ -41,25 +42,21 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
     handleMouseLeave,
   } = useHoverState(setOverflowVisible, setOverflowHidden);
 
-  const shouldShowScrollButtons = useMemo(
-    () => movies.length > 7,
-    [movies.length],
-  );
-
   const shouldShowInteractiveScroll =
-    shouldShowScrollButtons && (showButtons || isCompactViewport);
+    rowHasOverflow && (showButtons || isCompactViewport);
 
   const checkScrollButtons = useCallback(() => {
-    if (scrollRef.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
-      setShowLeftButton(scrollLeft > 0);
-      setShowRightButton(scrollLeft + clientWidth < scrollWidth - 10);
-    }
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const { scrollLeft, scrollWidth, clientWidth } = el;
+    const overflow = scrollWidth > clientWidth + 2;
+    setRowHasOverflow(overflow);
+    setShowLeftButton(overflow && scrollLeft > 1);
+    setShowRightButton(overflow && scrollLeft + clientWidth < scrollWidth - 2);
   }, []);
 
   const { scroll } = useMovieScroll(scrollRef, checkScrollButtons);
-
-  useDialogBodyScroll(dialogState.isOpen);
 
   const handleTitleHoverEnter = useCallback(() => {
     setShowExploreButton(true);
@@ -87,8 +84,8 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
   }, [openExploreDialog, title, movies, hookName]);
 
   const handleMovieClick = useCallback(
-    (movieId: number | string) => {
-      openInfoDialog(movieId.toString(), 10000);
+    (movie: Movie) => {
+      openInfoDialog(String(movie.id), 10000, { seedMovie: movie });
     },
     [openInfoDialog],
   );
@@ -97,13 +94,9 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
     const syncViewport = () => {
       setIsCompactViewport(window.innerWidth <= 768);
     };
-
     syncViewport();
     window.addEventListener("resize", syncViewport);
-
-    return () => {
-      window.removeEventListener("resize", syncViewport);
-    };
+    return () => window.removeEventListener("resize", syncViewport);
   }, []);
 
   useEffect(() => {
@@ -112,50 +105,89 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
     };
 
     const currentRef = scrollRef.current;
-    if (currentRef) {
-      currentRef.addEventListener("scroll", handleScroll);
-      checkScrollButtons();
-    }
+    if (!currentRef) return;
+
+    currentRef.addEventListener("scroll", handleScroll, { passive: true });
+    checkScrollButtons();
+
+    const resizeObserver = new ResizeObserver(() => checkScrollButtons());
+    resizeObserver.observe(currentRef);
 
     return () => {
-      if (currentRef) {
-        currentRef.removeEventListener("scroll", handleScroll);
-      }
+      currentRef.removeEventListener("scroll", handleScroll);
+      resizeObserver.disconnect();
     };
   }, [movies, checkScrollButtons]);
+
+  useEffect(() => {
+    if (!showButtons && !isCompactViewport) return;
+    checkScrollButtons();
+    const id = requestAnimationFrame(() => checkScrollButtons());
+    return () => cancelAnimationFrame(id);
+  }, [showButtons, isCompactViewport, checkScrollButtons, listMovies]);
 
   if (!HOOK_MAP[hookName]) {
     return null;
   }
 
-  if (isLoading && movies.length === 0) {
+  const rowPending = isLoading && movies.length === 0;
+
+  if (rowPending) {
     return <MovieListSkeleton title={title} />;
   }
 
+  const rowHeader = (
+    <div className="px-4 md:px-12">
+      <MovieListHeader
+        title={title}
+        showExploreButton={showExploreButton && movies.length > 0}
+        onExploreClick={handleExploreClick}
+        onTitleHover={{
+          onEnter: handleTitleHoverEnter,
+          onLeave: handleTitleHoverLeave,
+        }}
+      />
+    </div>
+  );
+
   if (error) {
-    return null;
+    return (
+      <div className="mt-4 space-y-4 relative overflow-visible">
+        {rowHeader}
+        <div className="px-4 md:px-12 py-6">
+          <p className="text-white/70 text-sm mb-3" role="status">
+            Could not load {title}. Check your connection and try again.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            className="text-sm font-medium text-white bg-white/10 hover:bg-white/15 px-4 py-2 rounded transition-colors disabled:opacity-50"
+          >
+            {isFetching ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (!movies || movies.length === 0) {
-    return null;
+    return (
+      <div className="mt-4 space-y-4 relative overflow-visible">
+        {rowHeader}
+        <p className="px-4 md:px-12 text-white/50 text-sm py-4" role="status">
+          No titles in this row right now.
+        </p>
+      </div>
+    );
   }
 
   return (
     <>
       <div className="mt-4 space-y-4 relative overflow-visible">
-        <div className="px-4 md:px-12">
-          <MovieListHeader
-            title={title}
-            showExploreButton={showExploreButton}
-            onExploreClick={handleExploreClick}
-            onTitleHover={{
-              onEnter: handleTitleHoverEnter,
-              onLeave: handleTitleHoverLeave,
-            }}
-          />
-        </div>
+        {rowHeader}
         <div
-          className="relative overflow-visible group/movielist"
+          className="relative min-w-0 w-full max-w-full overflow-visible group/movielist"
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
           onFocus={handleMouseEnter}
@@ -163,23 +195,11 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
           role="region"
           aria-label={`${title} carousel`}
         >
-          {}
-          {!dialogState.isOpen &&
-            shouldShowInteractiveScroll &&
-            showLeftButton && (
-              <button
-                type="button"
-                className="absolute left-0 top-0 bottom-0 w-32 z-[58] bg-gradient-to-r from-black/60 via-black/30 to-transparent cursor-pointer"
-                onClick={() => scroll("left")}
-                aria-label="Scroll list left"
-              />
-            )}
-
           <ScrollButton
             direction="left"
             onClick={() => scroll("left")}
             show={
-              !dialogState.isOpen &&
+              !isDialogOpen &&
               shouldShowInteractiveScroll &&
               showLeftButton
             }
@@ -195,23 +215,11 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
             direction="right"
             onClick={() => scroll("right")}
             show={
-              !dialogState.isOpen &&
+              !isDialogOpen &&
               shouldShowInteractiveScroll &&
               showRightButton
             }
           />
-
-          {}
-          {!dialogState.isOpen &&
-            shouldShowInteractiveScroll &&
-            showRightButton && (
-              <button
-                type="button"
-                className="absolute right-0 top-0 bottom-0 w-32 z-[58] bg-gradient-to-l from-black/60 via-black/30 to-transparent cursor-pointer"
-                onClick={() => scroll("right")}
-                aria-label="Scroll list right"
-              />
-            )}
         </div>
       </div>
 

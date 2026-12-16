@@ -47,11 +47,10 @@ export default function NotFoundContent({
 
   return (
     <div className="relative h-screen w-full">
-      {}
       {backdrop ? (
         <Image
           className="w-full h-full object-cover brightness-[60%]"
-          src={getImageUrl(backdrop, "original")}
+          src={getImageUrl(backdrop)}
           alt="Not Found Background"
           width={1920}
           height={1080}
@@ -61,28 +60,22 @@ export default function NotFoundContent({
         <div className="w-full h-full bg-zinc-900" />
       )}
 
-      {}
       <div className="absolute bottom-0 left-0 w-full h-[40%] bg-gradient-to-t z-0 from-zinc-900 to-transparent" />
       <div className="absolute top-0 left-0 w-full lg:w-3/4 xl:w-2/3 h-full bg-gradient-to-r from-black to-transparent">
-        {}
         <div className="absolute top-[35%] md:top-[25%] ml-4 md:ml-16">
-          {}
           <h2 className="text-white text-xl sm:text-2xl md:text-4xl lg:text-5xl xl:text-6xl h-full w-[90%] md:w-[80%] lg:w-[70%] xl:w-[60%] font-bold drop-shadow-xl mb-3 sm:mb-4">
             {titleText}
           </h2>
 
-          {}
           <div className="flex gap-2 sm:gap-3 md:gap-4 font-light text-zinc-400 text-xs sm:text-sm md:text-base lg:text-lg mt-2 md:mt-4 drop-shadow-xl">
             <p>Error</p>
             <p className="border border-zinc-400 px-1 md:px-2">{statusBadge}</p>
           </div>
 
-          {}
           <p className="text-white text-xs sm:text-sm md:text-base lg:text-lg mt-3 md:mt-6 w-[95%] md:w-[90%] lg:w-[70%] xl:w-[60%] drop-shadow-xl">
             {descriptionText}
           </p>
 
-          {}
           <div className="flex flex-wrap items-center mt-4 md:mt-6 gap-2 sm:gap-3">
             {isErrorMode && onRetry && (
               <ActionButton

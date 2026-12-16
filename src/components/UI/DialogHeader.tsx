@@ -38,7 +38,6 @@ export default function DialogHeader({
 
   return (
     <div className="flex items-center justify-center py-16 sm:py-24 md:py-32 px-4 sm:px-6 sticky top-0 bg-zinc-900 z-10">
-      {}
       {showBackButton && onBack && (
         <button
           onClick={onBack}
@@ -65,7 +64,6 @@ export default function DialogHeader({
         {title}
       </h2>
 
-      {}
       {!showBackButton && (
         <button
           onClick={onClose}

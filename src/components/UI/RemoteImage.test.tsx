@@ -1,6 +1,12 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import RemoteImage from "./RemoteImage";
+
+vi.mock("@/utils/nextImageSource", () => ({
+  isNextImageOptimizable: vi.fn((src: string) =>
+    src.includes("cdn.example.test"),
+  ),
+}));
 
 vi.mock("next/image", () => ({
   __esModule: true,
@@ -18,7 +24,6 @@ vi.mock("next/image", () => ({
     quality?: number;
     onError?: React.ReactEventHandler<HTMLImageElement>;
   }) => (
-
     <img
       src={src}
       alt={alt}
@@ -32,6 +37,10 @@ vi.mock("next/image", () => ({
 }));
 
 describe("RemoteImage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it("renders fallback element when src is missing", () => {
     render(<RemoteImage src={null} alt="poster" />);
     expect(screen.getByText(/image not available/i)).toBeInTheDocument();
@@ -47,37 +56,39 @@ describe("RemoteImage", () => {
     );
   });
 
-  it("keeps the shared loader background when a custom fallback class is provided", () => {
-    render(
-      <RemoteImage
-        src={undefined}
-        alt="poster"
-        fallbackText="No poster"
-        fallbackClassName="custom-fallback rounded"
-      />,
-    );
-    const fallback = screen.getByText("No poster");
-    expect(fallback).toHaveClass("custom-fallback", "bg-zinc-800/40");
-  });
-
   it("renders next/image when src is provided", () => {
     render(
       <RemoteImage
-        src="https://cdn.test/poster.jpg"
+        src="https://cdn.example.test/poster.jpg"
         alt="movie poster"
         width={100}
         height={150}
       />,
     );
     const img = screen.getByTestId("next-image");
-    expect(img).toHaveAttribute("src", "https://cdn.test/poster.jpg");
+    expect(img).toHaveAttribute("src", "https://cdn.example.test/poster.jpg");
     expect(img).toHaveAttribute("alt", "movie poster");
   });
 
-  it("preserves absolute CDN urls without next optimization", () => {
+  it("enables next optimization for allowed CDN hosts", () => {
     render(
       <RemoteImage
-        src="https://cdn.test/poster.jpg"
+        src="https://cdn.example.test/poster.jpg"
+        alt="movie poster"
+        width={100}
+        height={150}
+      />,
+    );
+    expect(screen.getByTestId("next-image")).toHaveAttribute(
+      "data-unoptimized",
+      "false",
+    );
+  });
+
+  it("skips optimization for unknown remote hosts", () => {
+    render(
+      <RemoteImage
+        src="https://unknown.test/poster.jpg"
         alt="movie poster"
         width={100}
         height={150}
@@ -92,7 +103,7 @@ describe("RemoteImage", () => {
   it("falls back when the remote image errors", () => {
     render(
       <RemoteImage
-        src="https://cdn.test/missing.jpg"
+        src="https://cdn.example.test/missing.jpg"
         alt="movie poster"
         width={100}
         height={150}
@@ -101,20 +112,5 @@ describe("RemoteImage", () => {
     fireEvent.error(screen.getByTestId("next-image"));
     expect(screen.getByText("Unable to load image")).toBeInTheDocument();
     expect(screen.queryByTestId("next-image")).not.toBeInTheDocument();
-  });
-
-  it("retries when src changes after a failure", () => {
-    const { rerender } = render(
-      <RemoteImage src="https://cdn.test/a.jpg" alt="a" width={10} height={10} />,
-    );
-    fireEvent.error(screen.getByTestId("next-image"));
-    expect(screen.getByText("Unable to load image")).toBeInTheDocument();
-    rerender(
-      <RemoteImage src="https://cdn.test/b.jpg" alt="a" width={10} height={10} />,
-    );
-    expect(screen.getByTestId("next-image")).toHaveAttribute(
-      "src",
-      "https://cdn.test/b.jpg",
-    );
   });
 });

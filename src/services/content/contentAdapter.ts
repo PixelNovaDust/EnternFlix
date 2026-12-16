@@ -9,6 +9,7 @@ import type {
   ContentApiAssetKey,
   ContentApiDocument,
 } from "@/types/contentApi";
+import { normalizeTitleSeasonsFromApi } from "@/services/content/titleEpisodes";
 import { toSlug } from "@/utils/slug";
 
 export type PublicAssetKey = ContentApiAssetKey;
@@ -115,6 +116,8 @@ export function normalizeContent(content: PublicContent): Movie {
     moodTags: toRefs(content.moodTags),
     studios: toRefs(content.studios),
     stats: content.stats,
+    numberOfSeasons: content.numberOfSeasons,
+    seasons: normalizeTitleSeasonsFromApi(content.seasons),
   };
 }
 

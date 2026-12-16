@@ -2,10 +2,12 @@
 
 import type { ReactNode } from "react";
 
+export type TooltipLabel = ReactNode;
+
 type Direction = "top" | "bottom" | "left" | "right";
 
 interface TooltipProps {
-  label: string;
+  label: TooltipLabel;
   children: ReactNode;
   direction?: Direction;
   className?: string;

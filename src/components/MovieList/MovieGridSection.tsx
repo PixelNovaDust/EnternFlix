@@ -10,7 +10,7 @@ import type { Movie } from "@/types/movie";
 interface MovieGridSectionProps {
   title: string;
   hookName: string;
-  onMovieClick: (movieId: number | string) => void;
+  onMovieClick: (movie: Movie) => void;
   onExplore: (
     title: string,
     movies: Movie[],

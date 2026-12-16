@@ -15,13 +15,25 @@ export type { PreviewVideoContent };
 export function usePreviewVideoUrl(
   content: PreviewVideoContent | null | undefined,
   enabled: boolean = true,
+  playbackPreviewPath?: string | null,
 ): string | null {
   const assetsKey = previewAssetsFingerprint(content?.assets);
+  const playbackPreviewKey = playbackPreviewPath?.trim() ?? "";
 
   const path = useMemo(() => {
     if (!enabled) return null;
-    return resolvePreviewVideoPathFromContent(content);
-  }, [enabled, content, content?.id, content?.contentType, assetsKey]);
+    return resolvePreviewVideoPathFromContent(
+      content,
+      playbackPreviewKey || null,
+    );
+  }, [
+    enabled,
+    content,
+    content?.id,
+    content?.contentType,
+    assetsKey,
+    playbackPreviewKey,
+  ]);
 
   return useMemo(
     () => (path ? constructVideoUrl(path) : null),

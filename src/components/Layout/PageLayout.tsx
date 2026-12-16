@@ -16,16 +16,18 @@ function PageLayoutContent({
   const viewMode = (searchParams.get("view") as "list" | "grid") || "list";
 
   return (
-    <main id="main-content" className="relative flex-1" tabIndex={-1}>
-      {}
+    <main
+      id="main-content"
+      className="relative flex flex-1 flex-col w-full min-w-0"
+      tabIndex={-1}
+    >
       {showBanner && viewMode === "list" && <DynamicBanner />}
 
-      {}
       {viewMode === "list" ? (
         <div
           className={
             showBanner
-              ? "relative -mt-24 sm:-mt-32 md:-mt-40 lg:-mt-48 z-10 pb-4 space-y-6 pointer-events-none [&>*]:pointer-events-auto"
+              ? "relative -mt-24 sm:-mt-32 md:-mt-40 lg:-mt-48 z-10 pb-4 space-y-6 min-w-0 pointer-events-none [&>*]:pointer-events-auto"
               : isContentReady
                 ? reserveTopPaddingWhenNoBanner
                   ? "pt-24 pb-4 space-y-6"

@@ -50,6 +50,14 @@ export function useVideoControls() {
     if (video) seekTo(video.currentTime - VIDEO_CONTROLS.SEEK_BACKWARD);
   }, [seekTo]);
 
+  const handleSeekBySeconds = useCallback(
+    (seconds: number) => {
+      const video = videoRef.current;
+      if (video) seekTo(video.currentTime + seconds);
+    },
+    [seekTo],
+  );
+
   const handleVolumeChange = useCallback(
     (newVolume: number) => {
       if (videoRef.current) {
@@ -89,6 +97,7 @@ export function useVideoControls() {
     handleSeek,
     handleForward,
     handleBackward,
+    handleSeekBySeconds,
     handleVolumeChange,
     handleVolumeUp,
     handleVolumeDown,

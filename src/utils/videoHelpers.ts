@@ -41,7 +41,9 @@ export const PREVIEW_VIDEO_ASSET_TYPES = [
 
 /**
  * Preview playback priority:
- * TRAILER → TEASER → CLIP → PREVIEW (asset or `{folder}/{id}/preview/preview.mp4`) → BTS.
+ * TRAILER → TEASER → CLIP → playback `preview.path` → PREVIEW asset →
+ * `{folder}/{id}/preview/preview.mp4` → BTS.
+ * {@link PreviewVideo} plays HLS (`.m3u8`) or progressive (`.mp4`, etc.) from the resolved URL.
  */
 /** Minimal fields shared by banner, hover card, and title dialog for preview selection. */
 export interface PreviewVideoContent {
@@ -68,8 +70,10 @@ export function resolvePreviewVideoPath(options: {
   contentId?: string | number;
   contentType?: SbpContentType | string | null;
   assets?: Asset[];
+  /** From playback API `preview.path` (MP4 or HLS). */
+  playbackPreviewPath?: string | null;
 }): string | null {
-  const { contentId, contentType, assets } = options;
+  const { contentId, contentType, assets, playbackPreviewPath } = options;
   const sbpType = normalizeSbpContentType(
     typeof contentType === "string" ? contentType : contentType ?? undefined,
   );
@@ -78,6 +82,9 @@ export function resolvePreviewVideoPath(options: {
     const value = pickAssetKeyValue(findAssetByType(assets, assetType));
     if (value) return value;
   }
+
+  const playbackPreview = playbackPreviewPath?.trim();
+  if (playbackPreview) return playbackPreview;
 
   const previewAssetValue = pickAssetKeyValue(
     findAssetByType(assets, "PREVIEW"),
@@ -94,12 +101,14 @@ export function resolvePreviewVideoPath(options: {
 
 export function resolvePreviewVideoPathFromContent(
   content: PreviewVideoContent | null | undefined,
+  playbackPreviewPath?: string | null,
 ): string | null {
   if (!content?.id) return null;
   return resolvePreviewVideoPath({
     contentId: content.id,
     contentType: content.contentType,
     assets: content.assets,
+    playbackPreviewPath,
   });
 }
 
@@ -107,16 +116,6 @@ export function resolvePreviewVideoUrlForContent(
   content: PreviewVideoContent | null | undefined,
 ): string | null {
   const path = resolvePreviewVideoPathFromContent(content);
-  return path ? constructVideoUrl(path) : null;
-}
-
-/** @deprecated Prefer {@link resolvePreviewVideoUrlForContent} */
-export function resolvePreviewVideoUrl(options: {
-  contentId?: string | number;
-  contentType?: SbpContentType | string | null;
-  assets?: Asset[];
-}): string | null {
-  const path = resolvePreviewVideoPath(options);
   return path ? constructVideoUrl(path) : null;
 }
 
@@ -258,6 +257,32 @@ export function inferPlaybackStreamKind(pathOrUrl: string): PlaybackStreamKind {
   return "hls";
 }
 
+/**
+ * Uses absolute URLs from the playback API as-is; builds CDN URLs only for relative paths.
+ */
+export function resolveMediaUrl(pathOrUrl: string, baseUrl?: string): string {
+  return constructVideoUrl(pathOrUrl, baseUrl);
+}
+
+/** URL passed to hls.js or <video> after ladder refinement (CDN absolute or same-origin API). */
+export function resolvePlaybackLoadUrl(
+  masterPlaylistPath: string,
+  playbackSourceUrl?: string,
+): string {
+  const resolved = playbackSourceUrl?.trim();
+  if (resolved) {
+    if (
+      resolved.startsWith("http://") ||
+      resolved.startsWith("https://") ||
+      resolved.startsWith("/")
+    ) {
+      return resolved;
+    }
+    return resolveMediaUrl(resolved);
+  }
+  return resolveMediaUrl(masterPlaylistPath);
+}
+
 export function constructVideoUrl(basePath: string, baseUrl?: string): string {
   if (!basePath) return "";
   if (basePath.startsWith("http://") || basePath.startsWith("https://")) {
@@ -277,12 +302,6 @@ export function constructVideoUrl(basePath: string, baseUrl?: string): string {
 export function constructApiAssetUrl(assetPath: string): string {
 
   return constructVideoUrl(assetPath);
-}
-
-export function withVideoContext(url: string, ctx: string): string {
-  if (!url) return url;
-  const separator = url.includes("?") ? "&" : "?";
-  return `${url}${separator}_ctx=${ctx}`;
 }
 
 export function isHLSSupported(): boolean {

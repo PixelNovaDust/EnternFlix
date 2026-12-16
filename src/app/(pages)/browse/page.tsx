@@ -1,11 +1,7 @@
-import {
-  dehydrate,
-  HydrationBoundary,
-  QueryClient,
-} from "@tanstack/react-query";
-import { DynamicHome } from "@/utils/dynamicImports";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import Home from "@/components/Home/Home";
 import { createPageMetadata } from "@/lib/seo/metadata";
-import { prefetchContentPage } from "@/lib/query/serverPrefetch";
+import { createBrowseServerQueryClient } from "@/lib/query/serverPrefetch";
 
 export const metadata = createPageMetadata({
   title: "Home",
@@ -24,12 +20,11 @@ export const metadata = createPageMetadata({
 });
 
 export default async function BrowsePage() {
-  const queryClient = new QueryClient();
-  await prefetchContentPage(queryClient, "all");
+  const queryClient = await createBrowseServerQueryClient("all");
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <DynamicHome />
+      <Home />
     </HydrationBoundary>
   );
 }

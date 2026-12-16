@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useEffect, useCallback } from "react";
 import { useTitle } from "@/hooks/api/useTitle";
+import { isTitleDetailReady } from "@/lib/query/seedTitleCache";
 import { useRouter } from "next/navigation";
 import DialogBanner from "./DialogBanner";
 import InfoDialog from "@/components/Dialogs/InfoDialog";
@@ -12,16 +13,33 @@ import { findPersonByName } from "@/services/content/personLookup";
 import { sbpTypeToBrowseSlug } from "@/constants/contentTypes";
 import { buildTaxonomyPath, sectionFromContentType } from "@/utils/taxonomy";
 import type { TaxonomyType } from "@/types/taxonomy";
+import {
+  TitleDialogBodySkeleton,
+  TitleDialogHeroSkeleton,
+} from "./titleDialogSkeletonParts";
+
+function TitleDialogLoadingView({ onClose }: { onClose?: () => void }) {
+  return (
+    <div
+      className="bg-zinc-900 w-full min-h-[28rem]"
+      aria-busy="true"
+      aria-label="Loading title"
+    >
+      <TitleDialogHeroSkeleton onClose={onClose} />
+      <TitleDialogBodySkeleton />
+    </div>
+  );
+}
 
 export default function TitleDialog({
   isOpen,
   titleId,
   onClose,
   onBack,
+  onMovieChange,
   onOpenCastDialog,
 }: TitleDialogProps) {
-  const [shouldFetchData, setShouldFetchData] = useState(false);
-  const { data, error } = useTitle(titleId, shouldFetchData);
+  const { data, error, isPending } = useTitle(titleId, isOpen);
   const router = useRouter();
 
   useEffect(() => {
@@ -29,7 +47,7 @@ export default function TitleDialog({
 
     const originalTitle = document.title;
 
-    if (data?.content?.title) {
+    if (isTitleDetailReady(data) && data.content.title) {
       document.title = `${data.content.title} | ${siteConfig.name}`;
     }
 
@@ -46,7 +64,6 @@ export default function TitleDialog({
       taxonomyType: TaxonomyType = "genres",
     ) => {
       if (isCast && onOpenCastDialog) {
-
         findPersonByName(title)
           .then((person) => {
             if (!person) {
@@ -69,20 +86,6 @@ export default function TitleDialog({
     },
     [onOpenCastDialog, router, onClose, data?.content?.contentType],
   );
-
-  useEffect(() => {
-    if (isOpen) {
-
-      const fetchTimer = setTimeout(() => {
-        setShouldFetchData(true);
-      }, 500);
-
-      return () => clearTimeout(fetchTimer);
-    } else {
-
-      setShouldFetchData(false);
-    }
-  }, [isOpen]);
 
   return (
     <InfoDialog isOpen={isOpen} onClose={onClose} onBack={onBack} zIndex={9999}>
@@ -122,20 +125,27 @@ export default function TitleDialog({
           );
         }
 
-        if (!data) {
-          return null;
+        const seededContent = data?.content;
+        if (seededContent) {
+          return (
+            <div className="relative transition-all duration-500 ease-in-out">
+              <DialogBanner
+                data={seededContent}
+                mediaType={data!.mediaType}
+                detailLoading={!isTitleDetailReady(data)}
+                onClose={requestClose}
+                onExploreClick={handleExploreClick}
+                onTitleSelect={onMovieChange}
+              />
+            </div>
+          );
         }
 
-        return (
-          <div className="relative transition-all duration-300 ease-in-out">
-            <DialogBanner
-              data={data.content}
-              mediaType={data.mediaType}
-              onClose={requestClose}
-              onExploreClick={handleExploreClick}
-            />
-          </div>
-        );
+        if (isPending) {
+          return <TitleDialogLoadingView onClose={requestClose} />;
+        }
+
+        return <TitleDialogLoadingView onClose={requestClose} />;
       }}
     </InfoDialog>
   );

@@ -9,17 +9,24 @@ import PreviewControlsHitArea from "@/components/UI/PreviewControlsHitArea";
 import { usePathname } from "next/navigation";
 import { useVideo } from "@/contexts/VideoContext";
 import { getImageUrl } from "@/utils/movieHelpers";
-import { truncateText, getContentRating } from "@/utils/contentHelpers";
+import { getContentRating } from "@/utils/contentHelpers";
 import { toast } from "sonner";
 import { useBanner } from "@/hooks/api/useMovies";
-import { DynamicBannerContent as BannerContent } from "@/utils/dynamicImports";
-import { useDialogManager } from "@/hooks/ui/useDialogManager";
+import BannerContent from "@/components/Banner/BannerContent";
+import { useDialogActions } from "@/hooks/ui/useDialogManager";
+import { useDeferredPreviewStart } from "@/hooks/ui/useDeferredPreviewStart";
 import { usePreviewHlsPlaybackWithRef } from "@/hooks/video/usePreviewHlsPlayback";
 import { usePreviewVideoUrl } from "@/hooks/video/usePreviewVideoUrl";
-import { useDeferredPreviewStart } from "@/hooks/ui/useDeferredPreviewStart";
-import { IMAGE_QUALITY } from "@/constants/images";
+import { IMAGE_QUALITY, IMAGE_SIZES } from "@/constants/images";
+import { usePreviewSuppressedForBanner } from "@/hooks/video/usePreviewSession";
+import { PREVIEW_VIDEO_CROSSFADE_CLASS } from "@/constants/video";
+import BannerHeroSkeleton from "./BannerHeroSkeleton";
 import type { Movie } from "@/types/movie";
 import FavoritesBanner from "./FavoritesBanner";
+import { usePlayback } from "@/hooks/api/usePlayback";
+import { useQueryClient } from "@tanstack/react-query";
+import { prefetchTitleDetail } from "@/lib/query/prefetchTitleDetail";
+import { sbpTypeToPlaybackScope } from "@/constants/contentTypes";
 
 const Banner = () => {
   const pathname = usePathname();
@@ -30,7 +37,8 @@ const Banner = () => {
   const lastVideoUrlRef = useRef<string | null>(null);
 
   const { shouldPauseBanner } = useVideo();
-  const { openInfoDialog } = useDialogManager();
+  const { openInfoDialog } = useDialogActions();
+  const queryClient = useQueryClient();
 
   const {
     videoRef,
@@ -77,8 +85,35 @@ const Banner = () => {
     [banner],
   );
 
-  const previewStartReady = useDeferredPreviewStart(Boolean(movie));
-  const videoUrl = usePreviewVideoUrl(movie, previewStartReady);
+  const bannerPlaybackScope = sbpTypeToPlaybackScope(movie?.contentType);
+  const bannerContentId = movie?.id != null ? String(movie.id) : "";
+  const bannerPreviewEnabled = Boolean(bannerContentId);
+  const [bannerPreviewBoost, setBannerPreviewBoost] = useState(false);
+  const bannerPlaybackReady = useDeferredPreviewStart(
+    bannerPreviewEnabled,
+    3000,
+    bannerPreviewBoost,
+  );
+  const { data: bannerPlayback } = usePlayback(
+    bannerPlaybackScope,
+    bannerContentId,
+    bannerPlaybackReady,
+    null,
+    null,
+    { refineLadder: false },
+  );
+  const videoUrl = usePreviewVideoUrl(
+    movie,
+    bannerPlaybackReady,
+    bannerPlayback?.preview?.path,
+  );
+  const bannerPreviewSuppressed = usePreviewSuppressedForBanner();
+  const showBannerPreviewVideo =
+    bannerPlaybackReady && Boolean(videoUrl);
+  const bannerPreviewPaused =
+    shouldPauseBanner ||
+    bannerPreviewSuppressed ||
+    !bannerPlaybackReady;
 
   useEffect(() => {
     if (!videoUrl) {
@@ -122,9 +157,15 @@ const Banner = () => {
     });
   }, [isLoading, error, movie?.backdropPath, refetch]);
 
+  useEffect(() => {
+    if (movie?.id) {
+      prefetchTitleDetail(queryClient, String(movie.id), movie.contentType);
+    }
+  }, [movie?.id, queryClient]);
+
   const handleMoreInfo = () => {
     if (movie?.id) {
-      openInfoDialog(movie.id, 9999);
+      openInfoDialog(String(movie.id), 9999, { seedMovie: movie });
     }
   };
 
@@ -132,13 +173,13 @@ const Banner = () => {
     return <FavoritesBanner movie={movie ?? null} />;
   }
 
-  if (isLoading || error || !movie?.backdropPath) {
-    return null;
+  if (isLoading || !movie?.backdropPath) {
+    return <BannerHeroSkeleton />;
   }
 
   const movieTitle = movie.title ?? "Untitled";
-  const movieDescription = truncateText(movie.overview, 200);
-  const backdropUrl = getImageUrl(movie.backdropPath, "original");
+  const movieDescription = movie.overview?.trim() ?? "";
+  const backdropUrl = getImageUrl(movie.backdropPath);
   const contentRating = getContentRating(movie);
 
   return (
@@ -146,27 +187,29 @@ const Banner = () => {
       className="relative h-[70vh] sm:h-[80vh] md:h-[92vh] lg:h-[100vh] overflow-hidden"
       role="region"
       aria-label={`Featured banner: ${movieTitle}`}
+      onPointerEnter={() => setBannerPreviewBoost(true)}
     >
       <RemoteImage
-        className={`absolute inset-0 z-0 w-full h-full object-cover transition-opacity duration-[1500ms] ease-in-out ${
+        className={`absolute inset-0 z-0 w-full h-full object-cover ${PREVIEW_VIDEO_CROSSFADE_CLASS} ${
           showPreviewVisual ? "opacity-0" : "opacity-100"
         }`}
         src={backdropUrl || null}
         alt={`${movieTitle} backdrop`}
         fill
         priority
-        sizes="100vw"
+        sizes={IMAGE_SIZES.HERO_BACKDROP}
+        fetchPriority="high"
         quality={IMAGE_QUALITY.BANNER_BACKDROP}
         fallbackClassName="rounded-none"
       />
 
-      {videoUrl && (
+      {showBannerPreviewVideo && videoUrl && (
         <PreviewVideo
           ref={videoRef}
           src={videoUrl}
           muted={isMuted}
-          paused={shouldPauseBanner}
-          className={`absolute inset-0 z-[1] w-full h-full object-cover transition-opacity duration-[1500ms] ease-in-out ${
+          paused={bannerPreviewPaused}
+          className={`absolute inset-0 z-[1] w-full h-full object-cover ${PREVIEW_VIDEO_CROSSFADE_CLASS} ${
             showPreviewVisual ? "opacity-100" : "opacity-0"
           }`}
           onReady={handlePreviewReady}
@@ -190,7 +233,7 @@ const Banner = () => {
 
       {mainPortalEl &&
         createPortal(
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-[100] h-[70vh] sm:h-[80vh] md:h-[92vh] lg:h-[100vh]">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-30 h-[70vh] sm:h-[80vh] md:h-[92vh] lg:h-[100vh]">
             <div className="pointer-events-auto absolute top-24 right-4 md:top-auto md:bottom-[32%] md:right-8 lg:bottom-[35%] lg:right-12 flex items-center gap-2 sm:gap-3">
               <PreviewControlsHitArea>
                 <PreviewPlaybackControls

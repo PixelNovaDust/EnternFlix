@@ -190,6 +190,30 @@ describe("videoHelpers", () => {
       ).toBe("movies/42/preview/preview.mp4");
     });
 
+    it("uses playback preview path after clips and before PREVIEW asset", () => {
+      expect(
+        resolvePreviewVideoPath({
+          contentId: 42,
+          contentType: "SCENE",
+          playbackPreviewPath: "scenes/42/preview/preview.mp4",
+          assets: [
+            { type: "CLIP", keys: [{ id: "c", value: "clip.m3u8" }] },
+            { type: "PREVIEW", keys: [{ id: "p", value: "custom/preview.m3u8" }] },
+          ],
+        }),
+      ).toBe("clip.m3u8");
+      expect(
+        resolvePreviewVideoPath({
+          contentId: 42,
+          contentType: "SCENE",
+          playbackPreviewPath: "scenes/42/preview/preview.mp4",
+          assets: [
+            { type: "PREVIEW", keys: [{ id: "p", value: "custom/preview.m3u8" }] },
+          ],
+        }),
+      ).toBe("scenes/42/preview/preview.mp4");
+    });
+
     it("uses PREVIEW asset before generated path and BTS", () => {
       expect(
         resolvePreviewVideoPath({

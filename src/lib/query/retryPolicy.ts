@@ -14,6 +14,10 @@ export function shouldRetryQuery(
   if (typeof status === "number" && status >= 400 && status < 500) {
     return false;
   }
+  // Timeouts / offline — fail fast (retries multiply 10s+ axios timeouts).
+  if (status === undefined) {
+    return false;
+  }
   return failureCount < MAX_RETRIES;
 }
 

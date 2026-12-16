@@ -6,6 +6,9 @@ const { loadEnvConfig } = require("@next/env");
 // Restart Next after changing env values so generated headers are refreshed.
 loadEnvConfig(__dirname, process.env.NODE_ENV !== "production");
 
+const { readNextConfigEnv } = require("./next.config.env.js");
+const nextEnv = readNextConfigEnv();
+
 const withBundleAnalyzer = require("@next/bundle-analyzer")({
   enabled: process.env.ANALYZE === "true",
 });
@@ -51,48 +54,59 @@ function addHostEntry(origins, entry) {
 
 function collectAllowedOrigins() {
   const origins = new Set();
-  addHostEntry(origins, process.env.NEXT_PUBLIC_CUSTOM_API_URL);
-  addHostEntry(origins, process.env.NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL);
-  addHostEntry(origins, process.env.NEXT_PUBLIC_SITE_URL);
+  addHostEntry(origins, nextEnv.apiUrl);
+  addHostEntry(origins, nextEnv.imageBaseUrl);
+  addHostEntry(origins, nextEnv.siteUrl);
 
-  const extra = (process.env.NEXT_PUBLIC_IMAGE_HOSTS || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  for (const entry of extra) {
+  for (const entry of nextEnv.imageHosts) {
     addHostEntry(origins, entry);
   }
   return Array.from(origins);
 }
 
+function originSourceList(origins) {
+  return [...new Set([...origins, ...nextEnv.cspExtraOrigins])].join(" ");
+}
+
 function buildRemotePatterns() {
   const patterns = [];
-
   const seen = new Set();
+  const hosts = new Set();
+
   const push = (proto, host) => {
-    if (!host || seen.has(host)) return;
-    seen.add(host);
+    if (!host) return;
+    const key = `${proto}://${host}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    hosts.add(host);
     patterns.push({ protocol: proto, hostname: host, pathname: "/**" });
   };
 
   push(
-    protoFromUrl(process.env.NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL),
-    hostFromUrl(process.env.NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL),
+    protoFromUrl(nextEnv.imageBaseUrl),
+    hostFromUrl(nextEnv.imageBaseUrl),
   );
-  push(
-    protoFromUrl(process.env.NEXT_PUBLIC_CUSTOM_API_URL),
-    hostFromUrl(process.env.NEXT_PUBLIC_CUSTOM_API_URL),
-  );
+  push(protoFromUrl(nextEnv.apiUrl), hostFromUrl(nextEnv.apiUrl));
 
-  const extra = (process.env.NEXT_PUBLIC_IMAGE_HOSTS || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  for (const entry of extra) {
+  for (const entry of nextEnv.imageHosts) {
     if (entry.includes("://")) {
       push(protoFromUrl(entry), hostFromUrl(entry));
     } else {
       push("https", entry);
+      push("http", entry);
+    }
+  }
+
+  if (nextEnv.imageRemoteHostWildcard) {
+    for (const proto of ["https", "http"]) {
+      const wildcardKey = `${proto}://${nextEnv.imageRemoteHostWildcard}`;
+      if (seen.has(wildcardKey)) continue;
+      seen.add(wildcardKey);
+      patterns.push({
+        protocol: proto,
+        hostname: nextEnv.imageRemoteHostWildcard,
+        pathname: "/**",
+      });
     }
   }
 
@@ -102,15 +116,7 @@ function buildRemotePatterns() {
 function buildContentSecurityPolicy() {
   const isDev = process.env.NODE_ENV !== "production";
   const allowed = collectAllowedOrigins();
-  // API payloads may return absolute URLs on a different CDN host than
-  // NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL (e.g. cdn-dev vs cdn). In local dev,
-  // allow every *.emm4bi8s.dev origin so images are not blocked while env
-  // catches up — production still relies on explicit env hosts only.
-  const mediaSources = [...allowed];
-  if (isDev) {
-    mediaSources.push("https://*.emm4bi8s.dev");
-  }
-  const allowedList = mediaSources.join(" ");
+  const allowedList = originSourceList(allowed);
   // Next.js App Router injects inline runtime scripts; without a nonce middleware
   // we must allow 'unsafe-inline' for scripts. Dev additionally needs 'unsafe-eval'
   // for HMR / React Refresh.
@@ -136,11 +142,15 @@ function buildContentSecurityPolicy() {
     "font-src": "'self' data:",
     "worker-src": "'self' blob:",
     "manifest-src": "'self'",
-    "upgrade-insecure-requests": "",
   };
 
+  if (!isDev) {
+    directives["upgrade-insecure-requests"] = "";
+  }
+
   return Object.entries(directives)
-    .map(([k, v]) => (v ? `${k} ${v}` : k))
+    .filter(([, v]) => v !== null && v !== undefined)
+    .map(([k, v]) => (typeof v === "string" && v.length > 0 ? `${k} ${v}` : k))
     .join("; ");
 }
 
@@ -148,7 +158,7 @@ function buildContentSecurityPolicy() {
 const imageRemotePatterns = buildRemotePatterns();
 
 function buildCdnRewrite() {
-  const cdnOrigin = originFromUrl(process.env.NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL);
+  const cdnOrigin = originFromUrl(nextEnv.imageBaseUrl);
   if (!cdnOrigin) return [];
   return [
     {
@@ -177,6 +187,8 @@ const nextConfig = {
     formats: ["image/avif", "image/webp"],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
+    /** Must include every `quality` in `IMAGE_QUALITY` (see `REQUIRED_IMAGE_QUALITIES` in next.config.env.js). */
+    qualities: nextEnv.imageQualities,
     minimumCacheTTL: 60 * 60 * 24,
     dangerouslyAllowSVG: true,
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",

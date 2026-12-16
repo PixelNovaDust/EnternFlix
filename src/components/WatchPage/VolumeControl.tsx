@@ -8,6 +8,7 @@ interface VolumeControlProps {
   onToggleMute: () => void;
   onVolumeChange: (volume: number) => void;
   buttonClassName?: string;
+  className?: string;
 }
 
 export default function VolumeControl({
@@ -17,14 +18,13 @@ export default function VolumeControl({
   onToggleMute,
   onVolumeChange,
   buttonClassName = "",
+  className = "",
 }: VolumeControlProps) {
   const getVolumeIcon = () => {
     if (isMuted || volume === 0) {
       return (
         <svg
           viewBox="0 0 24 24"
-          width="44"
-          height="44"
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           role="img"
@@ -41,8 +41,6 @@ export default function VolumeControl({
       return (
         <svg
           viewBox="0 0 24 24"
-          width="44"
-          height="44"
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           role="img"
@@ -59,8 +57,6 @@ export default function VolumeControl({
       return (
         <svg
           viewBox="0 0 24 24"
-          width="44"
-          height="44"
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           role="img"
@@ -77,8 +73,6 @@ export default function VolumeControl({
       return (
         <svg
           viewBox="0 0 24 24"
-          width="44"
-          height="44"
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           role="img"
@@ -95,7 +89,7 @@ export default function VolumeControl({
   };
 
   return (
-    <div className="flex items-center gap-3 group">
+    <div className={`flex items-center gap-2 sm:gap-3 group ${className}`}>
       <ControlButton
         onClick={onToggleMute}
         isActive={isActive}
@@ -105,7 +99,6 @@ export default function VolumeControl({
         {getVolumeIcon()}
       </ControlButton>
 
-      {}
       <div className="w-0 group-hover:w-24 overflow-hidden transition-all duration-300">
         <input
           type="range"

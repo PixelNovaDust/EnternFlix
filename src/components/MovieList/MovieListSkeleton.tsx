@@ -13,14 +13,18 @@ export default function MovieListSkeleton({ title }: MovieListSkeletonProps) {
       role="status"
       aria-label={title ? `Loading ${title}` : "Loading content"}
     >
-      {}
       <div className="px-4 md:px-12">
-        <div
-          className={`h-5 sm:h-6 md:h-7 lg:h-8 w-32 sm:w-40 md:w-48 ${CARD_PLACEHOLDER_BG} rounded animate-pulse`}
-        />
+        {title ? (
+          <h2 className="text-white text-base sm:text-lg md:text-xl lg:text-2xl font-medium">
+            {title}
+          </h2>
+        ) : (
+          <div
+            className={`h-5 sm:h-6 md:h-7 lg:h-8 w-32 sm:w-40 md:w-48 ${CARD_PLACEHOLDER_BG} rounded animate-pulse`}
+          />
+        )}
       </div>
 
-      {}
       <div className="flex gap-2 overflow-x-hidden w-full">
         {Array.from({ length: SKELETON_COUNT }).map((_, index) => (
           <div

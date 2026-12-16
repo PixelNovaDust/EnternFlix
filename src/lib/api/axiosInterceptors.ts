@@ -5,6 +5,8 @@ import { HTTP } from "@/constants/common";
 declare module "axios" {
   interface AxiosRequestConfig {
     _suppressNetworkErrorLog?: boolean;
+    /** Skip loud 5xx console errors for optional endpoints (e.g. social platforms). */
+    _suppressServerErrorLog?: boolean;
   }
 }
 
@@ -12,6 +14,7 @@ interface TimedAxiosRequestConfig extends InternalAxiosRequestConfig {
   _startMs?: number;
 
   _suppressNetworkErrorLog?: boolean;
+  _suppressServerErrorLog?: boolean;
 }
 
 export function configureRequestInterceptor(instance: AxiosInstance): void {
@@ -52,9 +55,17 @@ export function configureResponseInterceptor(
       const cfg = error.config as TimedAxiosRequestConfig | undefined;
       const status = error.response?.status;
       if (status && status >= 500) {
-        logger.error(
-          `[${apiName}] Something went wrong on our side. Please try again later.`,
-        );
+        if (cfg?._suppressServerErrorLog) {
+          logger.debug(
+            `[${apiName}] optional request failed`,
+            status,
+            cfg?.url,
+          );
+        } else {
+          logger.error(
+            `[${apiName}] Something went wrong on our side. Please try again later.`,
+          );
+        }
       } else if (status === 401 || status === 403) {
         logger.warn(`[${apiName}] auth error`, status, cfg?.url);
       } else if (status === 429) {

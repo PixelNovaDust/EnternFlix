@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { CastDialogHeaderProps } from "@/types/components";
-import RemoteImage from "@/components/UI/RemoteImage";
-import { useState } from "react";
+import RemoteImage, { CARD_PLACEHOLDER_BG } from "@/components/UI/RemoteImage";
+import { IMAGE_QUALITY } from "@/constants/images";
 import PerformerIcon from "@/components/Icon/PerformerIcon";
 import ContentCreatorIcon from "@/components/Icon/ContentCreatorIcon";
 import Tooltip from "@/components/UI/Tooltip";
@@ -18,7 +19,15 @@ export default function CastDialogHeader({
   gender,
   roles,
 }: CastDialogHeaderProps) {
-  const [imageLoaded, setImageLoaded] = useState(false);
+  const [heroImageLoaded, setHeroImageLoaded] = useState(false);
+  const hasBackdrop = Boolean(backdropUrl?.trim());
+
+  useEffect(() => {
+    setHeroImageLoaded(false);
+  }, [backdropUrl]);
+
+  const showHeroPlaceholder =
+    !hasBackdrop || isLoading || (hasBackdrop && !heroImageLoaded);
 
   const hasMeta =
     verified ||
@@ -27,37 +36,50 @@ export default function CastDialogHeader({
     !!roles?.includes("CONTENT_CREATOR");
 
   return (
-    <div className="relative h-[20rem] sm:h-[28rem] md:h-[32rem] lg:h-[36rem] overflow-hidden bg-transparent">
-      {}
-      <div
-        key={backdropUrl || "no-backdrop"}
-        className={`absolute inset-0 transition-opacity duration-700 ${imageLoaded || !backdropUrl ? "opacity-100" : "opacity-0"}`}
-      >
-        <RemoteImage
-          src={backdropUrl || null}
-          alt={title}
-          fill
-          sizes="(max-width: 1024px) 100vw, 80vw"
-          className="object-cover object-center"
-          priority
-          onLoad={() => setImageLoaded(true)}
-          onError={() => setImageLoaded(true)}
-          fallbackClassName="rounded-none"
+    <div className="relative h-[20rem] sm:h-[28rem] md:h-[32rem] lg:h-[36rem] overflow-hidden bg-zinc-800">
+      <div className="absolute inset-0 bg-zinc-800" aria-hidden />
+      {showHeroPlaceholder ? (
+        <div
+          className={`absolute inset-0 z-[1] ${CARD_PLACEHOLDER_BG} ${
+            isLoading || !hasBackdrop ? "animate-pulse" : ""
+          }`}
+          aria-busy={isLoading || !heroImageLoaded}
+          aria-label="Loading profile image"
         />
-      </div>
+      ) : null}
+      {hasBackdrop ? (
+        <div key={backdropUrl} className="absolute inset-0 z-[2]">
+          <RemoteImage
+            src={backdropUrl}
+            alt={title}
+            fill
+            sizes="(max-width: 1024px) 100vw, 80vw"
+            quality={IMAGE_QUALITY.PERSON_DIALOG_HERO}
+            priority
+            className={`object-cover object-center transition-opacity duration-300 ${
+              heroImageLoaded ? "opacity-100" : "opacity-0"
+            }`}
+            fallbackClassName={`rounded-none ${CARD_PLACEHOLDER_BG}`}
+            fallbackText=""
+            errorText=""
+            onLoad={() => setHeroImageLoaded(true)}
+            onLoadingComplete={() => setHeroImageLoaded(true)}
+          />
+        </div>
+      ) : null}
 
-      {}
-      <div className="absolute inset-0 bg-gradient-to-t from-zinc-900 via-transparent to-transparent" />
+      <div
+        className="pointer-events-none absolute inset-0 z-[3] bg-gradient-to-t from-zinc-900 via-zinc-900/35 to-transparent"
+        aria-hidden
+      />
 
-      {}
-      <div className="relative h-full flex items-end justify-start pb-8 sm:pb-12 md:pb-16 px-4 sm:px-8 md:px-12 lg:px-16">
+      <div className="relative z-[4] flex h-full items-end justify-start pb-8 sm:pb-12 md:pb-16 px-4 sm:px-8 md:px-12 lg:px-16">
         <div className="w-full max-w-full lg:flex lg:items-center lg:gap-3">
           <h2 className="text-white text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold leading-none tracking-tight">
             {title}
           </h2>
           {hasMeta && (
             <div className="mt-3 lg:mt-0 flex items-center gap-3">
-              {}
               {verified && (
                 <Tooltip label="Verified">
                   <svg
@@ -70,7 +92,6 @@ export default function CastDialogHeader({
                   </svg>
                 </Tooltip>
               )}
-              {}
               {gender && (
                 <>
                   {gender.toLowerCase() === "male" ? (
@@ -109,7 +130,6 @@ export default function CastDialogHeader({
                   ) : null}
                 </>
               )}
-              {}
               {roles?.includes("PERFORMER") && (
                 <Tooltip label="Performer">
                   <PerformerIcon className="w-7 h-7 sm:w-8 sm:h-8 md:w-10 md:h-10 lg:w-12 lg:h-12 text-gray-300 flex-shrink-0" />
@@ -125,11 +145,10 @@ export default function CastDialogHeader({
         </div>
       </div>
 
-      {}
       {showBackButton && onBack && (
         <button
           onClick={onBack}
-          className="absolute left-4 top-4 sm:left-6 sm:top-6 text-white hover:text-gray-300 transition-colors p-1.5 sm:p-2 bg-black/30 rounded-full backdrop-blur-sm z-10"
+          className="absolute left-4 top-4 sm:left-6 sm:top-6 z-20 text-white hover:text-gray-300 transition-colors p-1.5 sm:p-2 bg-black/30 rounded-full backdrop-blur-sm"
           aria-label="Go back"
         >
           <svg
@@ -148,11 +167,10 @@ export default function CastDialogHeader({
         </button>
       )}
 
-      {}
       {!showBackButton && (
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 sm:right-6 sm:top-6 text-white hover:text-gray-300 transition-colors p-1.5 sm:p-2 bg-black/30 rounded-full backdrop-blur-sm z-10"
+          className="absolute right-4 top-4 sm:right-6 sm:top-6 z-20 text-white hover:text-gray-300 transition-colors p-1.5 sm:p-2 bg-black/30 rounded-full backdrop-blur-sm"
           aria-label="Close"
         >
           <svg

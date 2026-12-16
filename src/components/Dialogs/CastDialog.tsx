@@ -5,6 +5,7 @@ import BaseDialog from "@/components/UI/BaseDialog";
 import { DynamicDialogHeader as DialogHeader } from "@/utils/dynamicImports";
 import CastInfo from "./CastInfo";
 import { usePerson } from "@/hooks/api/usePerson";
+import { isPersonDetailReady } from "@/services/content/personContent";
 import { getImageUrl } from "@/utils/movieHelpers";
 import { useMemo, useEffect } from "react";
 import { siteConfig } from "@/config/site";
@@ -18,7 +19,10 @@ export default function CastDialog({
   backdropUrl,
   zIndex = 10000,
 }: CastDialogProps) {
-  const { data: personData } = usePerson(castId, isOpen);
+  const { data: personData, isFetching } = usePerson(castId, isOpen);
+  const detailLoading =
+    Boolean(personData?.seededFromList) ||
+    (isFetching && !isPersonDetailReady(personData));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -35,11 +39,13 @@ export default function CastDialog({
   }, [isOpen, castName]);
 
   const displayBackdrop = useMemo(() => {
-    return personData?.backdrop
-      ? getImageUrl(personData.backdrop, "original")
-      : personData?.profile
-        ? getImageUrl(personData.profile, "original")
-        : backdropUrl;
+    if (personData?.backdrop) {
+      return getImageUrl(personData.backdrop);
+    }
+    if (personData?.profile) {
+      return getImageUrl(personData.profile);
+    }
+    return backdropUrl;
   }, [personData?.backdrop, personData?.profile, backdropUrl]);
 
   return (
@@ -61,12 +67,16 @@ export default function CastDialog({
             backdropUrl={displayBackdrop}
             variant="cast"
             subtitle="Movies & TV Shows"
-            isLoading={!personData}
+            isLoading={detailLoading}
             verified={personData?.verified}
             gender={personData?.gender}
             roles={personData?.roles}
           />
-          <CastInfo castName={castName} personData={personData} />
+          <CastInfo
+            castName={castName}
+            personData={personData}
+            detailLoading={detailLoading}
+          />
         </div>
       )}
     </BaseDialog>

@@ -1,13 +1,17 @@
 import { ReactNode, ButtonHTMLAttributes } from "react";
 import type { Movie, PersonListItem } from "./movie";
-import { DialogState } from "@/hooks/ui/useDialogManager";
+import {
+  type DialogMovieOpenTarget,
+  DialogState,
+} from "@/hooks/ui/useDialogManager";
 
 export interface MovieCardProps {
   data: Movie;
   isFirst?: boolean;
   isLast?: boolean;
-  onMovieClick?: (movieId: number | string) => void;
+  onMovieClick?: (movie: Movie) => void;
   index?: number;
+  viewportPosition?: "left" | "right" | "center";
 }
 
 export interface MovieListProps {
@@ -25,10 +29,6 @@ export interface PageLayoutProps {
   showBanner?: boolean;
   isContentReady?: boolean;
   reserveTopPaddingWhenNoBanner?: boolean;
-  bannerVariant?: "home" | "category";
-  bannerTitle?: string;
-  bannerDescription?: string;
-  bannerCategory?: string;
   gridContent?: ReactNode;
 }
 
@@ -60,7 +60,7 @@ export interface CastInfoProps {
   castId: string;
   castName: string;
   movies: Movie[];
-  onMovieClick: (movieId: number | string) => void;
+  onMovieClick: (target: DialogMovieOpenTarget) => void;
 }
 
 export interface NetflixButtonProps {
@@ -90,6 +90,8 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 export interface MovieCardHoverOverlayProps {
   backdropUrl: string | null;
   positionClass: string;
+  hoverAnchor?: "left" | "right" | "center";
+  hoverNudgeX?: number;
   viewportPosition?: "left" | "right" | "center";
   /** When true (card hovered, md+), preview media may load. */
   previewActive?: boolean;
@@ -155,7 +157,7 @@ export interface ExploreDialogProps {
   title: string;
   movies: Movie[];
   onClose: () => void;
-  onMovieClick: (movieId: number | string) => void;
+  onMovieClick: (target: DialogMovieOpenTarget) => void;
   zIndex?: number;
   showBackButton?: boolean;
   backdropUrl?: string;
@@ -184,7 +186,8 @@ export interface ScrollButtonProps {
 export interface MovieListRowProps {
   movies: Movie[];
   scrollRef: React.RefObject<HTMLDivElement | null>;
-  onMovieClick?: (movieId: number | string) => void;
+  onMovieClick?: (movie: Movie) => void;
+  onRowCardHoverChange?: (hovering: boolean) => void;
 }
 
 export interface ToggleProps {
@@ -325,7 +328,7 @@ export interface SettingRowProps {
 
 export interface MovieGridProps {
   movies: Movie[];
-  onMovieClick: (movieId: number | string) => void;
+  onMovieClick: (movie: Movie) => void;
   columns?: number;
   disableHover?: boolean;
   disableAnimation?: boolean;
@@ -333,6 +336,9 @@ export interface MovieGridProps {
   eagerLoadCount?: number;
   onCardHover?: () => void;
   isLoading?: boolean;
+  /** Window- or element-scrolled row virtualization for long lists. */
+  virtualize?: boolean;
+  scrollElementRef?: React.RefObject<HTMLElement | null>;
 }
 
 export interface DialogRendererProps {
@@ -340,7 +346,7 @@ export interface DialogRendererProps {
   hasBackNavigation: boolean;
   onClose: () => void;
   onBack: () => void;
-  onMovieClick: (movieId: number | string) => void;
+  onMovieClick: (target: DialogMovieOpenTarget) => void;
   onInfoDialogOpen?: (movieId: number | string) => void;
   onOpenCastDialog?: (
     castId: string,
@@ -361,8 +367,6 @@ export interface ShowMoreButtonProps {
 
 export interface EpisodeItemProps {
   episode: import("./title").DialogEpisode;
-  index: number;
-  showAllEpisodes: boolean;
   hasBorder: boolean;
   contentId?: string;
 }

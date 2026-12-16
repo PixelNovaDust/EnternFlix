@@ -1,9 +1,10 @@
+import { WATCH_HEADER_BTN_CLASS } from "./watchControlClasses";
+
 interface VideoHeaderProps {
   showControls: boolean;
   onBack: () => void;
   onReport?: () => void;
   forceVisible?: boolean;
-  isFullscreen?: boolean;
 }
 
 export default function VideoHeader({
@@ -11,25 +12,21 @@ export default function VideoHeader({
   onBack,
   onReport,
   forceVisible = false,
-  isFullscreen = false,
 }: VideoHeaderProps) {
   return (
     <div
-      className={`absolute top-0 left-0 right-0 p-3 sm:p-5 md:p-6 lg:p-8 z-20 transition-opacity duration-300 flex items-center justify-between ${
+      className={`absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-2 transition-opacity duration-300 sm:p-5 md:p-6 lg:p-8 ${
         showControls || forceVisible ? "opacity-100" : "opacity-0"
       }`}
     >
-      {}
       <button
+        type="button"
         onClick={onBack}
-        className="text-white transition-transform duration-300 ease-in-out hover:scale-110 cursor-pointer"
+        className={WATCH_HEADER_BTN_CLASS}
         aria-label="Back to Browse"
       >
         <svg
           viewBox="0 0 24 24"
-          className={`w-8 h-8 sm:w-9 sm:h-9 md:w-11 md:h-11 ${
-            isFullscreen ? "max-md:w-10 max-md:h-10" : ""
-          }`}
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           role="img"
@@ -44,21 +41,19 @@ export default function VideoHeader({
         </svg>
       </button>
 
-      {}
       <button
+        type="button"
         onClick={onReport}
-        className="transition-transform duration-300 ease-in-out hover:scale-110 cursor-pointer"
+        className={WATCH_HEADER_BTN_CLASS}
         title="Report a playback problem"
         aria-label="Report a playback problem"
       >
         <svg
           viewBox="0 0 24 24"
-          className={`w-8 h-8 sm:w-9 sm:h-9 md:w-11 md:h-11 ${
-            isFullscreen ? "max-md:w-10 max-md:h-10" : ""
-          }`}
           xmlns="http://www.w3.org/2000/svg"
           fill="none"
           role="img"
+          aria-hidden
         >
           <path
             fill="white"

@@ -28,4 +28,24 @@ describe("useDeferredPreviewStart", () => {
     });
     expect(result.current).toBe(true);
   });
+
+  it("becomes true immediately when interaction boost is set", () => {
+    const { result } = renderHook(() =>
+      useDeferredPreviewStart(true, 3000, true),
+    );
+    expect(result.current).toBe(true);
+  });
+
+  it("does not re-gate after latch when deps change without disabling", () => {
+    const { result, rerender } = renderHook(
+      ({ timeout }) => useDeferredPreviewStart(true, timeout),
+      { initialProps: { timeout: 2000 } },
+    );
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(result.current).toBe(true);
+    rerender({ timeout: 2500 });
+    expect(result.current).toBe(true);
+  });
 });

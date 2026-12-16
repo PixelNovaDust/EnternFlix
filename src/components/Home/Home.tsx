@@ -3,7 +3,7 @@ import MovieList from "@/components/MovieList/MovieList";
 
 const Home = () => {
   return (
-    <PageLayout showBanner={true} bannerVariant="home">
+    <PageLayout showBanner={true}>
       <MovieList title="Recently Added" hookName="recentlyAddedAll" />
       <MovieList title="Latest Release" hookName="latestRelease" />
     </PageLayout>

@@ -22,6 +22,15 @@ describe("config", () => {
     expect(config.isDev).toBe(false);
   });
 
+  it("reads NEXT_PUBLIC_APP_VERSION into config.app.version", async () => {
+    (process.env as Record<string, string>).NODE_ENV = "test";
+    process.env.NEXT_PUBLIC_CUSTOM_API_URL = "https://api";
+    process.env.NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL = "https://cdn";
+    process.env.NEXT_PUBLIC_APP_VERSION = "1.2.3-beta";
+    const { config } = await import("./env");
+    expect(config.app.version).toBe("1.2.3-beta");
+  });
+
   it("parses logLevel from NEXT_PUBLIC_LOG_LEVEL", async () => {
     (process.env as Record<string, string>).NODE_ENV = "production";
     process.env.NEXT_PUBLIC_LOG_LEVEL = "warn";

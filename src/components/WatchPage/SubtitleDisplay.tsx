@@ -10,8 +10,8 @@ export default function SubtitleDisplay({ subtitle }: SubtitleDisplayProps) {
   const lines = subtitle.split("\n");
 
   return (
-    <div className="absolute bottom-24 left-0 right-0 flex justify-center px-4 pointer-events-none z-20">
-      <div className="bg-black/80 text-white px-4 py-2 rounded text-lg md:text-xl font-medium text-center max-w-4xl [text-shadow:2px_2px_4px_rgba(0,0,0,0.9)]">
+    <div className="pointer-events-none absolute bottom-14 left-0 right-0 z-20 flex justify-center px-2 sm:bottom-20 sm:px-4 md:bottom-24">
+      <div className="max-w-[min(100%,56rem)] rounded bg-black/80 px-2 py-1 text-center text-sm font-medium text-white sm:px-4 sm:py-2 sm:text-base md:text-lg lg:text-xl [text-shadow:2px_2px_4px_rgba(0,0,0,0.9)]">
         {lines.map((line, index) => (
           <Fragment key={index}>
             {index > 0 && <br />}

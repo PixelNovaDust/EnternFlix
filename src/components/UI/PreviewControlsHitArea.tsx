@@ -18,7 +18,7 @@ export default function PreviewControlsHitArea({
   return (
     <div
       data-prevent-title-open={preventTitleOpen ? "" : undefined}
-      className={twMerge("relative z-40 pointer-events-auto", className)}
+      className={twMerge("relative z-10 pointer-events-auto", className)}
       onMouseDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >

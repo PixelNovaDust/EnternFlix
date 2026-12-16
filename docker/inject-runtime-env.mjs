@@ -22,9 +22,10 @@ export const IMAGE_HOSTS_PLACEHOLDER = "bi8s-placeholder-images.local";
 /** name -> [placeholder, fallback used when the variable is not set] */
 const TEXT_PLACEHOLDERS = {
   NEXT_PUBLIC_APP_VERSION: ["__NEXT_PUBLIC_APP_VERSION__", ""],
-  NEXT_PUBLIC_APP_ENV: ["__NEXT_PUBLIC_APP_ENV__", ""],
   NEXT_PUBLIC_LOG_LEVEL: ["__NEXT_PUBLIC_LOG_LEVEL__", ""],
   NEXT_PUBLIC_HTTP_TIMEOUT_MS: ["__NEXT_PUBLIC_HTTP_TIMEOUT_MS__", "10000"],
+  NEXT_PUBLIC_REFINE_HLS_LADDER: ["__NEXT_PUBLIC_REFINE_HLS_LADDER__", "true"],
+  NEXT_PUBLIC_PROXY_CDN_MEDIA: ["__NEXT_PUBLIC_PROXY_CDN_MEDIA__", "false"],
 };
 
 const REQUIRED = Object.keys(URL_PLACEHOLDERS);
@@ -50,13 +51,31 @@ const toPattern = ({ protocol, hostname, port }) =>
   },"pathname":"/**"}`;
 
 function parseHostEntry(entry) {
-  const url = new URL(entry.includes("://") ? entry : `https://${entry}`);
+  const hasProtocol = entry.includes("://");
+  const url = new URL(hasProtocol ? entry : `https://${entry}`);
   return {
+    hasProtocol,
     protocol: url.protocol.replace(":", ""),
     hostname: url.hostname,
     port: url.port,
     origin: url.origin,
   };
+}
+
+/** Mirrors next.config.js `addHostEntry` for CSP origin lists. */
+function expandImageHostOrigins(rawEntries) {
+  const origins = [];
+  for (const raw of rawEntries) {
+    const e = parseHostEntry(raw);
+    const host = e.port ? `${e.hostname}:${e.port}` : e.hostname;
+    if (e.hasProtocol) {
+      origins.push(`${e.protocol}://${host}`);
+    } else {
+      origins.push(`https://${host}`);
+      origins.push(`http://${host}`);
+    }
+  }
+  return [...new Set(origins)];
 }
 
 /** Applies the runtime environment to one file's text. Pure, for testing. */
@@ -84,12 +103,13 @@ export function applyRuntimeEnv(text, env) {
 
   const hostsValue = env.NEXT_PUBLIC_IMAGE_HOSTS;
   if (hostsValue) {
-    const entries = hostsValue
+    const rawEntries = hostsValue
       .split(",")
       .map((s) => s.trim())
-      .filter(Boolean)
-      .map(parseHostEntry);
+      .filter(Boolean);
+    const entries = rawEntries.map(parseHostEntry);
     if (entries.length > 0) {
+      const cspOrigins = expandImageHostOrigins(rawEntries).join(" ");
       out = out.replace(
         patternObject(IMAGE_HOSTS_PLACEHOLDER),
         entries.map(toPattern).join(","),
@@ -97,9 +117,19 @@ export function applyRuntimeEnv(text, env) {
       out = replaceAll(
         out,
         `https://${IMAGE_HOSTS_PLACEHOLDER}`,
-        entries.map((e) => e.origin).join(" "),
+        cspOrigins,
       );
-      out = replaceAll(out, IMAGE_HOSTS_PLACEHOLDER, esc(hostsValue));
+      out = replaceAll(
+        out,
+        `http://${IMAGE_HOSTS_PLACEHOLDER}`,
+        cspOrigins,
+      );
+      // JSON/env literals only — never replace bare host in CSP (commas become invalid origins).
+      out = replaceAll(
+        out,
+        `hosts:"${IMAGE_HOSTS_PLACEHOLDER}"`,
+        `hosts:"${esc(hostsValue)}"`,
+      );
     }
   }
 

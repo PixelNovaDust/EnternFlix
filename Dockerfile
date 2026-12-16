@@ -1,6 +1,4 @@
 # syntax=docker/dockerfile:1.7
-
-# Pin a digest for reproducible multi-arch builds.
 ARG NODE_IMAGE=node:20-alpine
 
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS deps
@@ -11,20 +9,15 @@ RUN npm ci --no-audit --no-fund
 
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS builder
 WORKDIR /app
-# ---------------------------------------------------------------------------
-# The image is built with fixed placeholders. docker/entrypoint.sh swaps them
-# for the container's environment variables at startup, so the same image runs
-# in every environment. Keep these in sync with docker/inject-runtime-env.mjs.
-# The URL placeholders are valid URLs so next.config.js can parse them.
-# ---------------------------------------------------------------------------
 ENV NEXT_PUBLIC_CUSTOM_API_URL=https://bi8s-placeholder-api.local/v1/ \
     NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL=https://bi8s-placeholder-cdn.local/ \
     NEXT_PUBLIC_SITE_URL=https://bi8s-placeholder-site.local \
     NEXT_PUBLIC_IMAGE_HOSTS=bi8s-placeholder-images.local \
     NEXT_PUBLIC_APP_VERSION=__NEXT_PUBLIC_APP_VERSION__ \
-    NEXT_PUBLIC_APP_ENV=__NEXT_PUBLIC_APP_ENV__ \
     NEXT_PUBLIC_LOG_LEVEL=__NEXT_PUBLIC_LOG_LEVEL__ \
     NEXT_PUBLIC_HTTP_TIMEOUT_MS=__NEXT_PUBLIC_HTTP_TIMEOUT_MS__ \
+    NEXT_PUBLIC_REFINE_HLS_LADDER=__NEXT_PUBLIC_REFINE_HLS_LADDER__ \
+    NEXT_PUBLIC_PROXY_CDN_MEDIA=__NEXT_PUBLIC_PROXY_CDN_MEDIA__ \
     NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -32,14 +25,8 @@ RUN npm run build
 
 FROM ${NODE_IMAGE} AS runner
 WORKDIR /app
-# Default identity of this image. Both can still be overridden at runtime via
-# NEXT_PUBLIC_APP_VERSION / NEXT_PUBLIC_APP_ENV.
-ARG APP_VERSION=
-ARG APP_ENV=
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    NEXT_PUBLIC_APP_VERSION=$APP_VERSION \
-    NEXT_PUBLIC_APP_ENV=$APP_ENV \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 RUN addgroup --system --gid 1001 nodejs \

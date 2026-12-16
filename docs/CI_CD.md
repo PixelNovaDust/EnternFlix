@@ -150,7 +150,6 @@ push (dev|prod)
 | Variable                  | Source                               | Surfaced as                          |
 | ------------------------- | ------------------------------------ | ------------------------------------ |
 | `NEXT_PUBLIC_APP_VERSION` | `setup` job (`v` + `.version.<env>`) | Footer "Version: vX.Y.Z"             |
-| `NEXT_PUBLIC_APP_ENV`     | `setup` job (`dev` / `prod`)         | Available via `config.app.deployEnv` |
 
 ---
 

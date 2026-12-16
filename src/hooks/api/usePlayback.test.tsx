@@ -7,6 +7,20 @@ vi.mock("@/lib/api/customAxios", () => ({
   default: { get: vi.fn() },
 }));
 
+vi.mock("@/lib/api/refinePlaybackOnServer", () => ({
+  refinePlaybackOnServer: vi.fn(
+    async (playback: {
+      streaming: { masterPlaylist: string; type: string };
+    }) => ({
+      ...playback,
+      streaming: {
+        ...playback.streaming,
+        playbackSourceUrl: `/api/media/hls-master?path=${encodeURIComponent(playback.streaming.masterPlaylist)}`,
+      },
+    }),
+  ),
+}));
+
 import customAxios from "@/lib/api/customAxios";
 import { usePlayback } from "./usePlayback";
 
@@ -37,9 +51,10 @@ describe("usePlayback", () => {
         },
       },
     });
-    const { result } = renderHook(() => usePlayback("movie", "abc"), {
-      wrapper,
-    });
+    const { result } = renderHook(
+      () => usePlayback("movie", "abc", true, null, null, { refineLadder: false }),
+      { wrapper },
+    );
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.streaming.masterPlaylist).toBe(
       "movies/abc/master.m3u8",
@@ -51,7 +66,10 @@ describe("usePlayback", () => {
     (customAxios.get as ReturnType<typeof vi.fn>).mockResolvedValue({
       data: { data: null },
     });
-    const { result } = renderHook(() => usePlayback("tv", "xyz"), { wrapper });
+    const { result } = renderHook(
+      () => usePlayback("tv", "xyz", true, null, null, { refineLadder: false }),
+      { wrapper },
+    );
     await waitFor(() => expect(result.current.isError).toBe(true), {
       timeout: 5000,
     });

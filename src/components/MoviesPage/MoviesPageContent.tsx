@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import RemoteImage from "@/components/UI/RemoteImage";
 import { useRouter } from "next/navigation";
 import PageLayout from "@/components/Layout/PageLayout";
 import MovieList from "@/components/MovieList/MovieList";
 import { MovieListItem } from "@/types/components";
-import { useBanner, useDiscover } from "@/hooks/api/useMovies";
+import { useBanner } from "@/hooks/api/useMovies";
 import { useTaxonomies } from "@/hooks/api/useTaxonomies";
+import { IMAGE_QUALITY, IMAGE_SIZES } from "@/constants/images";
 import { getImageUrl } from "@/utils/movieHelpers";
 import { useDropdown } from "@/hooks/ui/useDropdown";
 import { DynamicBannerContent as BannerContent } from "@/utils/dynamicImports";
@@ -40,21 +41,11 @@ export default function MoviesPageContent({
   const bannerContentType = BROWSE_SCOPE_TO_BANNER[contentType];
 
   const { data: bannerContent } = useBanner(bannerContentType);
-  const { data: recentContent } = useDiscover("recent", contentType);
-  const { data: latestContent } = useDiscover("latest", contentType);
   const {
     data: taxonomies,
     isLoading: isTaxonomiesLoading,
     isError: isTaxonomiesError,
   } = useTaxonomies();
-
-  useEffect(() => {
-    if (!bannerContent?.backdropUrl) return;
-    const url = getImageUrl(bannerContent.backdropUrl, "original");
-    if (!url) return;
-    const img = document.createElement("img");
-    img.src = url;
-  }, [bannerContent?.backdropUrl]);
 
   const closeTaxonomies = useCallback(() => {
     setIsTaxonomiesOpen(false);
@@ -62,10 +53,7 @@ export default function MoviesPageContent({
   const { dropdownRef } = useDropdown(isTaxonomiesOpen, closeTaxonomies);
   const showHeroBanner = true;
 
-  const hasListContent =
-    (recentContent?.results?.length ?? 0) > 0 ||
-    (latestContent?.results?.length ?? 0) > 0;
-  const isContentReady = showHeroBanner || hasListContent;
+  const isContentReady = showHeroBanner || Boolean(bannerContent?.backdropUrl);
 
   const taxonomySections = useMemo(() => {
     const genres = taxonomies?.genres ?? [];
@@ -81,10 +69,8 @@ export default function MoviesPageContent({
 
   const showTaxonomySectionTitles = taxonomySections.length > 1;
 
-  const isPageLoading = !recentContent || !latestContent;
-
   const backdropUrl = bannerContent?.backdropUrl
-    ? getImageUrl(bannerContent.backdropUrl, "original")
+    ? getImageUrl(bannerContent.backdropUrl)
     : null;
 
   const pageTitle =
@@ -115,8 +101,9 @@ export default function MoviesPageContent({
             alt={bannerTitle}
             fill
             priority
-            loading="eager"
-            sizes="100vw"
+            sizes={IMAGE_SIZES.HERO_BACKDROP}
+            quality={IMAGE_QUALITY.BANNER_BACKDROP}
+            fetchPriority="high"
             className="absolute inset-0 h-full w-full object-cover object-center"
             fallbackClassName="rounded-none"
           />
@@ -195,9 +182,7 @@ export default function MoviesPageContent({
         </div>
       )}
 
-      <div
-        className={`relative z-10 space-y-2 ${isPageLoading ? "-mt-32 md:-mt-40 lg:-mt-48" : "-mt-32 md:-mt-40 lg:-mt-48"}`}
-      >
+      <div className="relative z-10 space-y-2 -mt-32 md:-mt-40 lg:-mt-48">
         {movieLists.map((list) => (
           <MovieList
             key={list.hookName}

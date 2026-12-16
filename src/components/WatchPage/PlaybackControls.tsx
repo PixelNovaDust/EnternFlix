@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { formatTime } from "@/utils/videoHelpers";
 import ControlButton from "./ControlButton";
@@ -6,6 +6,22 @@ import VolumeControl from "./VolumeControl";
 import PlayPauseIcon from "./icons/PlayPauseIcon";
 import { BackwardIcon, ForwardIcon } from "./icons/SeekIcons";
 import FullscreenIcon from "./icons/FullscreenIcon";
+import type {
+  PlaybackSeekSprite,
+  SubtitleTrack,
+  VideoQuality,
+} from "@/types/playback";
+import { useSeekSprite } from "@/hooks/video/useSeekSprite";
+import {
+  WatchSettingsHoverZone,
+  useWatchMenuDismiss,
+  useWatchSettingsDismiss,
+  type WatchSettingsNavDirection,
+  type WatchSettingsView,
+} from "./WatchSettingsMenu";
+import { WatchAudioSubtitleHoverZone } from "./WatchAudioSubtitleHoverZone";
+import type { PlaybackAudioTrack } from "@/types/playback";
+import type { PlaybackQualitySelection } from "@/utils/playbackQualityLevel";
 
 interface PlaybackControlsProps {
   isPlaying: boolean;
@@ -18,6 +34,17 @@ interface PlaybackControlsProps {
   activeControl: string | null;
   title?: string;
   bufferedPercent?: number;
+  seekSprite?: PlaybackSeekSprite;
+  videoQualities?: VideoQuality[];
+  qualitySelection?: PlaybackQualitySelection;
+  onQualityChange?: (value: PlaybackQualitySelection) => void;
+  subtitleTracks?: SubtitleTrack[];
+  languageSelection?: string | null;
+  onLanguageChange?: (trackId: string | null) => void;
+  defaultLanguageLabel?: string;
+  audioTracks?: PlaybackAudioTrack[];
+  audioTrackId?: string | null;
+  onAudioTrackChange?: (trackId: string) => void;
   onPlayPause: () => void;
   onSeek: (time: number) => void;
   onForward: () => void;
@@ -26,6 +53,8 @@ interface PlaybackControlsProps {
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
   onTriggerFeedback: (control: string) => void;
+  onPointerEnterControls?: () => void;
+  onPointerLeaveControls?: () => void;
 }
 
 export default function PlaybackControls({
@@ -39,6 +68,17 @@ export default function PlaybackControls({
   activeControl,
   title,
   bufferedPercent = 0,
+  seekSprite,
+  videoQualities = [],
+  qualitySelection,
+  onQualityChange,
+  subtitleTracks = [],
+  languageSelection = null,
+  onLanguageChange,
+  defaultLanguageLabel,
+  audioTracks = [],
+  audioTrackId = null,
+  onAudioTrackChange,
   onPlayPause,
   onSeek,
   onForward,
@@ -47,12 +87,44 @@ export default function PlaybackControls({
   onToggleMute,
   onToggleFullscreen,
   onTriggerFeedback,
+  onPointerEnterControls,
+  onPointerLeaveControls,
 }: PlaybackControlsProps) {
   const [hoverProgress, setHoverProgress] = useState<{
     leftPercent: number;
     time: number;
     visible: boolean;
   }>({ leftPercent: 0, time: 0, visible: false });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsView, setSettingsView] = useState<WatchSettingsView>("root");
+  const [settingsNavDirection, setSettingsNavDirection] =
+    useState<WatchSettingsNavDirection>("forward");
+  const [audioSubOpen, setAudioSubOpen] = useState(false);
+  const settingsHoverRef = useRef<HTMLDivElement>(null);
+  const audioSubHoverRef = useRef<HTMLDivElement>(null);
+  const settingsMenuId = useId();
+  const audioSubMenuId = useId();
+
+  const navigateSettings = (next: WatchSettingsView) => {
+    setSettingsNavDirection(next === "root" ? "back" : "forward");
+    setSettingsView(next);
+  };
+
+  useWatchSettingsDismiss(
+    settingsOpen,
+    settingsView,
+    settingsHoverRef,
+    setSettingsOpen,
+    navigateSettings,
+  );
+  useWatchMenuDismiss(audioSubOpen, audioSubHoverRef, setAudioSubOpen);
+
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    setSettingsView("root");
+    setSettingsNavDirection("forward");
+  };
+  const closeAudioSub = () => setAudioSubOpen(false);
 
   const currentProgress =
     duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
@@ -62,6 +134,12 @@ export default function PlaybackControls({
   );
   const ariaValueMax = duration > 0 ? Math.floor(duration) : 0;
   const ariaValueNow = Math.floor(currentTime);
+
+  const spritePreview = useSeekSprite(
+    seekSprite,
+    hoverProgress.time,
+    hoverProgress.visible,
+  );
 
   const handleProgressKeyDown = (
     event: React.KeyboardEvent<HTMLDivElement>,
@@ -96,15 +174,18 @@ export default function PlaybackControls({
       className={`absolute bottom-0 left-0 right-0 z-20 transition-opacity duration-300 ${
         showControls ? "opacity-100" : "opacity-0"
       }`}
+      onMouseEnter={onPointerEnterControls}
+      onMouseLeave={onPointerLeaveControls}
     >
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/35 to-transparent"
       />
       <div
-        className={`relative p-3 sm:p-4 md:p-6 lg:p-8 ${isFullscreen ? "max-md:p-4" : ""}`}
+        className="relative p-2 sm:p-4 md:p-6 lg:p-8"
       >
-      <div className="flex items-center gap-3 mb-4">
+      <div className="relative mb-2 sm:mb-4">
+      <div className="flex items-center gap-2 sm:gap-3">
         <div
           className="relative flex-1 py-2.5 -my-2.5 cursor-pointer group"
           onClick={(e) => {
@@ -141,9 +222,24 @@ export default function PlaybackControls({
                 className="absolute bottom-2 -translate-x-1/2"
                 style={{ left: `${hoverProgress.leftPercent}%` }}
               >
-                <div className="relative bg-zinc-200 text-zinc-900 text-xs font-semibold rounded px-2 py-0.5 whitespace-nowrap shadow-md">
-                  {formatTime(hoverProgress.time)}
-                  <span className="absolute w-2 h-2 bg-zinc-200 rotate-45 top-full left-1/2 -translate-x-1/2 -translate-y-1/2" />
+                <div className="flex flex-col items-center gap-1">
+                  {spritePreview && (
+                    <div
+                      className="rounded overflow-hidden border border-white/20 shadow-lg bg-black"
+                      style={{
+                        width: spritePreview.width,
+                        height: spritePreview.height,
+                        backgroundImage: `url(${spritePreview.imageUrl})`,
+                        backgroundPosition: spritePreview.backgroundPosition,
+                        backgroundSize: spritePreview.backgroundSize,
+                        backgroundRepeat: "no-repeat",
+                      }}
+                    />
+                  )}
+                  <div className="relative bg-zinc-200 text-zinc-900 text-xs font-semibold rounded px-2 py-0.5 whitespace-nowrap shadow-md">
+                    {formatTime(hoverProgress.time)}
+                    <span className="absolute w-2 h-2 bg-zinc-200 rotate-45 top-full left-1/2 -translate-x-1/2 -translate-y-1/2" />
+                  </div>
                 </div>
               </div>
             </div>
@@ -165,13 +261,13 @@ export default function PlaybackControls({
             }`}
           >
             <div
-              className="absolute inset-y-0 left-0 bg-white/50 rounded-full transition-all duration-150 progress-fill"
+              className="absolute inset-y-0 left-0 bg-white/50 rounded-full transition-[width] duration-150 progress-fill"
               style={
                 { "--progress-width": `${loadedProgress}%` } as CSSProperties
               }
             />
             <div
-              className="absolute inset-y-0 left-0 bg-red-600 rounded-full transition-all duration-150 progress-fill z-[1]"
+              className="absolute inset-y-0 left-0 bg-red-600 rounded-full transition-[width] duration-150 progress-fill z-[1]"
               style={
                 { "--progress-width": `${currentProgress}%` } as CSSProperties
               }
@@ -186,15 +282,14 @@ export default function PlaybackControls({
           seconds.
         </span>
 
-        {}
-        <span className="text-white text-sm font-medium whitespace-nowrap">
+        <span className="text-white text-xs sm:text-sm font-medium whitespace-nowrap tabular-nums">
           {duration > 0 ? `-${formatTime(duration - currentTime)}` : "--:--"}
         </span>
       </div>
+      </div>
 
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
-          {}
+        <div className="flex min-w-0 items-center gap-1 sm:gap-2 md:gap-4">
           <ControlButton
             onClick={() => {
               onTriggerFeedback("play");
@@ -202,14 +297,10 @@ export default function PlaybackControls({
             }}
             isActive={activeControl === "play"}
             title={isPlaying ? "Pause" : "Play"}
-            className={
-              isFullscreen ? "max-md:[&>svg]:w-10 max-md:[&>svg]:h-10" : ""
-            }
           >
             <PlayPauseIcon isPlaying={isPlaying} />
           </ControlButton>
 
-          {}
           <ControlButton
             onClick={() => {
               onTriggerFeedback("backward");
@@ -217,14 +308,10 @@ export default function PlaybackControls({
             }}
             isActive={activeControl === "backward"}
             title="Rewind 10 seconds"
-            className={
-              isFullscreen ? "max-md:[&>svg]:w-10 max-md:[&>svg]:h-10" : ""
-            }
           >
             <BackwardIcon />
           </ControlButton>
 
-          {}
           <ControlButton
             onClick={() => {
               onTriggerFeedback("forward");
@@ -232,14 +319,10 @@ export default function PlaybackControls({
             }}
             isActive={activeControl === "forward"}
             title="Forward 10 seconds"
-            className={
-              isFullscreen ? "max-md:[&>svg]:w-10 max-md:[&>svg]:h-10" : ""
-            }
           >
             <ForwardIcon />
           </ControlButton>
 
-          {}
           <VolumeControl
             volume={volume}
             isMuted={isMuted}
@@ -249,23 +332,59 @@ export default function PlaybackControls({
               onToggleMute();
             }}
             onVolumeChange={onVolumeChange}
-            buttonClassName={
-              isFullscreen ? "max-md:[&>svg]:w-10 max-md:[&>svg]:h-10" : ""
-            }
+            className="max-lg:[&_input]:hidden"
           />
         </div>
 
-        {}
         {title && (
-          <div className="absolute left-1/2 transform -translate-x-1/2">
-            <h2 className="text-white text-sm sm:text-base md:text-lg font-light whitespace-nowrap">
+          <div className="pointer-events-none absolute left-1/2 hidden max-w-[34vw] -translate-x-1/2 sm:block sm:max-w-[45vw] md:max-w-[55vw]">
+            <h2 className="truncate text-center text-xs font-light text-white sm:text-sm md:text-base lg:text-lg">
               {title}
             </h2>
           </div>
         )}
 
-        {}
-        <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2 md:gap-4">
+          <WatchAudioSubtitleHoverZone
+            ref={audioSubHoverRef}
+            open={audioSubOpen}
+            menuId={audioSubMenuId}
+            onOpenChange={setAudioSubOpen}
+            onClose={closeAudioSub}
+            audioTracks={audioTracks}
+            audioTrackId={audioTrackId}
+            onAudioTrackChange={onAudioTrackChange ?? (() => {})}
+            defaultLanguage={
+              defaultLanguageLabel ??
+              audioTracks.find((t) => t.isDefault)?.language
+            }
+            subtitleTracks={subtitleTracks}
+            languageSelection={languageSelection}
+            onLanguageChange={onLanguageChange ?? (() => {})}
+          />
+          {qualitySelection && onQualityChange && (
+            <div className="ml-1 sm:ml-1.5">
+            <WatchSettingsHoverZone
+              ref={settingsHoverRef}
+              open={settingsOpen}
+              menuId={settingsMenuId}
+              view={settingsView}
+              navDirection={settingsNavDirection}
+              onOpenChange={setSettingsOpen}
+              onNavigate={navigateSettings}
+              onClose={closeSettings}
+              panelProps={{
+                qualities: videoQualities,
+                qualitySelection,
+                onQualityChange,
+                subtitleTracks,
+                languageSelection,
+                onLanguageChange: onLanguageChange ?? (() => {}),
+                defaultLanguageLabel,
+              }}
+            />
+            </div>
+          )}
           <ControlButton
             onClick={() => {
               onTriggerFeedback("fullscreen");
@@ -273,9 +392,6 @@ export default function PlaybackControls({
             }}
             isActive={activeControl === "fullscreen"}
             title="Toggle fullscreen"
-            className={
-              isFullscreen ? "max-md:[&>svg]:w-10 max-md:[&>svg]:h-10" : ""
-            }
           >
             <FullscreenIcon isFullscreen={isFullscreen} />
           </ControlButton>

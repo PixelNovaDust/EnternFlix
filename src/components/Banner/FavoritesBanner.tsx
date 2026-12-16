@@ -10,7 +10,7 @@ export default function FavoritesBanner({ movie }: FavoritesBannerProps) {
   }
 
   const backdropUrl = movie?.backdropPath
-    ? getImageUrl(movie.backdropPath, "original")
+    ? getImageUrl(movie.backdropPath)
     : null;
 
   return (

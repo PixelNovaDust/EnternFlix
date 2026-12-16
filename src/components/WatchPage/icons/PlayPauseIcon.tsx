@@ -7,8 +7,6 @@ export default function PlayPauseIcon({ isPlaying }: PlayPauseIconProps) {
     return (
       <svg
         viewBox="0 0 24 24"
-        width="44"
-        height="44"
         xmlns="http://www.w3.org/2000/svg"
         fill="none"
         role="img"
@@ -26,8 +24,6 @@ export default function PlayPauseIcon({ isPlaying }: PlayPauseIconProps) {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="44"
-      height="44"
       xmlns="http://www.w3.org/2000/svg"
       fill="none"
       role="img"

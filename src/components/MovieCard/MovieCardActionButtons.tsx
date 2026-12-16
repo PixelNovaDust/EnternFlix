@@ -3,8 +3,10 @@ import IconButton from "@/components/Button/IconButton";
 import Icon from "@/components/Icon/Icon";
 import { MovieCardActionButtonsProps } from "@/types/components";
 import { useTransition } from "@/contexts/TransitionContext";
-import { useDialogManager } from "@/hooks/ui/useDialogManager";
+import { useDialogActions } from "@/hooks/ui/useDialogManager";
 import { buildWatchUrl } from "@/utils/contentHelpers";
+import { lockWatchLandscapeOrientation } from "@/utils/watchLandscape";
+import { usePrefetchWatchPlayback } from "@/hooks/api/usePrefetchWatchPlayback";
 
 export default function MovieCardActionButtons({
   contentId,
@@ -16,7 +18,8 @@ export default function MovieCardActionButtons({
   handleKeyPress,
 }: MovieCardActionButtonsProps) {
   const { navigateWithTransition } = useTransition();
-  const { dismissAllDialogs } = useDialogManager();
+  const { dismissAllDialogs } = useDialogActions();
+  const prefetchWatchPlayback = usePrefetchWatchPlayback();
 
   const handlePlayClick = (e: React.SyntheticEvent) => {
     e.stopPropagation();
@@ -25,12 +28,15 @@ export default function MovieCardActionButtons({
     const currentParams =
       typeof window === "undefined" ? "" : window.location.search;
 
+    prefetchWatchPlayback(String(contentId), contentType);
+    void lockWatchLandscapeOrientation();
     navigateWithTransition(
       buildWatchUrl(contentId, contentType, {
         from: pathname,
         search: currentParams,
       }),
       dismissAllDialogs,
+      { delayMs: 0 },
     );
   };
 

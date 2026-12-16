@@ -3,14 +3,17 @@
 import { memo, useMemo, useState } from "react";
 import { getContentRating } from "@/utils/contentHelpers";
 import { DialogInfoSectionProps } from "@/types/title";
-import { getDuration } from "@/utils/movieHelpers";
-import { usePlayback } from "@/hooks/api/usePlayback";
-import { sbpTypeToPlaybackScope } from "@/constants/contentTypes";
-import { resolvePlaybackQualityBadge } from "@/services/playback/playbackQuality";
+import { formatReleaseMonthYear, getDuration } from "@/utils/movieHelpers";
+import { useTitleDialogPlaybackQualityTier } from "@/contexts/TitleDialogPlaybackContext";
+import PlaybackQualityIcon from "@/components/UI/PlaybackQualityIcon";
+import {
+  TitleDialogInfoMetaSkeleton,
+  TitleDialogOverviewSkeleton,
+} from "@/components/TitlePage/titleDialogSkeletonParts";
 
 const OVERVIEW_PREVIEW_LENGTH = 125;
 const OVERVIEW_TOGGLE_THRESHOLD = 150;
-const OVERVIEW_SECTION_HEIGHT_CLASS = "h-36";
+const OVERVIEW_EXPANDED_MAX_HEIGHT_CLASS = "max-h-36";
 
 function DialogInfoSection({
   releaseYear,
@@ -19,27 +22,29 @@ function DialogInfoSection({
   overview,
   contentRating,
   movieData,
+  detailLoading = false,
 }: DialogInfoSectionProps) {
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
 
-  const contentId = movieData?.id?.toString() ?? "";
-
-  const { data: playbackData } = usePlayback(
-    sbpTypeToPlaybackScope(movieData?.contentType),
-    contentId,
-    Boolean(contentId),
-  );
+  const qualityIconTier = useTitleDialogPlaybackQualityTier();
 
   const rating = movieData
     ? getContentRating(movieData)
     : getContentRating({ id: "", backdropPath: null, contentRating });
 
-  const qualityBadge = useMemo(
-    () => resolvePlaybackQualityBadge(playbackData),
-    [playbackData],
-  );
-
   const duration = movieData ? getDuration(movieData) : "2h 30m";
+
+  const releaseLabel = movieData
+    ? formatReleaseMonthYear(movieData)
+    : releaseYear;
+
+  const hasReleaseMeta =
+    Boolean(movieData?.releaseDate || movieData?.firstAirDate) ||
+  releaseYear !== "Unknown";
+  const hasRuntimeMeta = isTV
+    ? numberOfSeasons > 0
+    : Boolean(movieData?.runtime);
+  const overviewPending = detailLoading && !overview?.trim();
 
   const truncatedOverview = useMemo(() => {
     if (!overview) return "";
@@ -50,70 +55,83 @@ function DialogInfoSection({
 
   const shouldShowOverviewToggle = overview.length > OVERVIEW_TOGGLE_THRESHOLD;
 
+  const metaPending =
+    detailLoading && (!hasReleaseMeta || !hasRuntimeMeta || !rating);
+
   return (
     <div>
-      <div className="flex items-center justify-between gap-3 sm:gap-4 mb-4 sm:mb-6">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-white/50 text-xs sm:text-sm md:text-base min-w-0">
-          <span>{releaseYear}</span>
-          {isTV ? (
-            <span>
-              {numberOfSeasons} Season{numberOfSeasons > 1 ? "s" : ""}
-            </span>
-          ) : (
-            <span>{duration}</span>
-          )}
-          {qualityBadge && (
-            <span className="border border-white/50 px-1 py-0.5 text-[10px] sm:text-xs text-white/80">
-              {qualityBadge}
-            </span>
-          )}
-        </div>
+      {metaPending ? (
+        <TitleDialogInfoMetaSkeleton />
+      ) : (
+        <div className="mb-4 flex flex-col gap-2.5 sm:mb-6">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs sm:text-sm md:text-base text-white/50">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="whitespace-nowrap leading-none">
+                {releaseLabel}
+              </span>
+              {isTV ? (
+                <span className="whitespace-nowrap leading-none">
+                  {numberOfSeasons} Season{numberOfSeasons > 1 ? "s" : ""}
+                </span>
+              ) : (
+                <span className="whitespace-nowrap leading-none">{duration}</span>
+              )}
+            </div>
 
-        {rating && (
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="h-6 sm:h-7 md:h-8 w-[2px] bg-white/50" aria-hidden />
-            <span className="text-white/50 text-sm sm:text-base font-normal whitespace-nowrap">
-              {rating}
-            </span>
+            {rating && (
+              <div className="flex shrink-0 items-center gap-2 sm:gap-3 leading-none">
+                <div
+                  className="h-[1em] min-h-[14px] w-[2px] bg-white/50"
+                  aria-hidden
+                />
+                <span className="whitespace-nowrap font-normal">{rating}</span>
+              </div>
+            )}
           </div>
-        )}
-      </div>
 
-      <div>
+          {detailLoading && !qualityIconTier ? null : qualityIconTier ? (
+            <span
+              className="inline-flex items-center text-white/50"
+              title={`Up to ${qualityIconTier}p`}
+            >
+              <PlaybackQualityIcon tier={qualityIconTier} />
+              <span className="sr-only">Up to {qualityIconTier}p</span>
+            </span>
+          ) : null}
+        </div>
+      )}
+
+      {overviewPending ? (
+        <TitleDialogOverviewSkeleton />
+      ) : (
         <div
           className={
-            shouldShowOverviewToggle ? OVERVIEW_SECTION_HEIGHT_CLASS : undefined
+            shouldShowOverviewToggle
+              ? `overflow-hidden transition-[max-height] duration-300 ease-in-out ${
+                  isOverviewExpanded
+                    ? `${OVERVIEW_EXPANDED_MAX_HEIGHT_CLASS} overflow-y-auto no-scrollbar`
+                    : "max-h-24"
+                }`
+              : undefined
           }
         >
-          <div
-            className={
-              shouldShowOverviewToggle
-                ? `overflow-hidden transition-[max-height] duration-300 ease-in-out ${
-                    isOverviewExpanded
-                      ? `${OVERVIEW_SECTION_HEIGHT_CLASS} overflow-y-auto no-scrollbar`
-                      : "max-h-24"
-                  }`
-                : undefined
-            }
-          >
-            <p className="text-white/80 text-xs sm:text-sm md:text-[15px] leading-relaxed">
-              {isOverviewExpanded ? overview : truncatedOverview}
-              {shouldShowOverviewToggle && (
-                <>
-                  {" "}
-                  <button
-                    type="button"
-                    onClick={() => setIsOverviewExpanded((current) => !current)}
-                    className="italic text-white/80 text-xs sm:text-sm md:text-[15px] hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
-                  >
-                    {isOverviewExpanded ? "less" : "more"}
-                  </button>
-                </>
-              )}
-            </p>
-          </div>
+          <p className="text-white/80 text-xs sm:text-sm md:text-[15px] leading-relaxed">
+            {isOverviewExpanded ? overview : truncatedOverview}
+            {shouldShowOverviewToggle && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  onClick={() => setIsOverviewExpanded((current) => !current)}
+                  className="italic text-white/80 text-xs sm:text-sm md:text-[15px] hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
+                >
+                  {isOverviewExpanded ? "less" : "more"}
+                </button>
+              </>
+            )}
+          </p>
         </div>
-      </div>
+      )}
     </div>
   );
 }

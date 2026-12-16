@@ -43,6 +43,9 @@ export interface ContentApiDocument {
     totalLikes?: number;
     averageRating?: number;
   };
+  /** Optional series payload from `GET contents/{id}` */
+  seasons?: unknown;
+  numberOfSeasons?: number;
 }
 
 /** `GET contents/banner` → `ApiResponse<BannerResponseData>` */

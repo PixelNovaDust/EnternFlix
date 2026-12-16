@@ -3,6 +3,7 @@ import Navbar from "@/components/Navbar/Navbar";
 import Footer from "@/components/Footer/Footer";
 import CriticalApiErrorGate from "@/components/Errors/CriticalApiErrorGate";
 import { DialogProvider } from "@/hooks/ui/useDialogManager";
+import BrowsePreviewWarmup from "@/components/Layout/BrowsePreviewWarmup";
 
 export default function PagesLayout({
   children,
@@ -11,6 +12,7 @@ export default function PagesLayout({
 }) {
   return (
     <CriticalApiErrorGate>
+    <BrowsePreviewWarmup />
     <div className="flex flex-col min-h-screen">
       <Suspense fallback={null}>
         <Navbar />

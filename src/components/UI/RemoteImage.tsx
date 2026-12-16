@@ -4,6 +4,7 @@ import Image, { type ImageProps } from "next/image";
 import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { IMAGE_QUALITY } from "@/constants/images";
+import { isNextImageOptimizable } from "@/utils/nextImageSource";
 
 type RemoteImageProps = Omit<ImageProps, "src" | "alt" | "onError"> & {
   src: string | null | undefined;
@@ -15,13 +16,13 @@ type RemoteImageProps = Omit<ImageProps, "src" | "alt" | "onError"> & {
   fallbackClassName?: string;
 
   onError?: () => void;
+  /** CDN/http(s) src as-is — no next/image re-encode or quality cap. */
+  originalQuality?: boolean;
 };
 
 export const CARD_PLACEHOLDER_BG = "bg-zinc-800/40";
 
 const DEFAULT_FALLBACK_CLASS = `w-full h-full flex items-center justify-center text-gray-400 text-sm ${CARD_PLACEHOLDER_BG} rounded-md`;
-
-const isAbsoluteUrl = (value: string) => /^https?:\/\//.test(value);
 
 export default function RemoteImage({
   src,
@@ -32,7 +33,10 @@ export default function RemoteImage({
   fill,
   unoptimized,
   quality,
+  priority,
+  loading,
   onError,
+  originalQuality = false,
   ...imageProps
 }: RemoteImageProps) {
   const resolvedSrc = src?.trim() || null;
@@ -56,16 +60,22 @@ export default function RemoteImage({
     );
   }
 
-  const preserveOriginal = isAbsoluteUrl(resolvedSrc);
+  const canOptimize = originalQuality
+    ? false
+    : unoptimized === undefined
+      ? isNextImageOptimizable(resolvedSrc)
+      : !unoptimized;
+  const resolvedLoading = loading ?? (priority ? "eager" : undefined);
 
   return (
     <Image
       src={resolvedSrc}
       alt={alt}
       fill={fill}
-
-      unoptimized={unoptimized ?? preserveOriginal}
-      quality={quality ?? (preserveOriginal ? undefined : IMAGE_QUALITY.DEFAULT)}
+      priority={priority}
+      loading={resolvedLoading}
+      unoptimized={!canOptimize}
+      quality={quality ?? IMAGE_QUALITY.DEFAULT}
       onError={() => {
         setFailedSrc(resolvedSrc);
         onError?.();

@@ -1,10 +1,20 @@
 "use client";
 
 import type { ExploreDialogProps } from "@/types/components";
-import { useRef, useEffect, useMemo } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import BaseDialog from "@/components/UI/BaseDialog";
 import { DynamicDialogHeader as DialogHeader } from "@/utils/dynamicImports";
-import MovieGrid from "@/components/UI/MovieGrid";
+
+const MovieGrid = dynamic(() => import("@/components/UI/MovieGrid"), {
+  ssr: false,
+  loading: () => (
+    <div
+      className="min-h-[40vh] animate-pulse rounded-md bg-zinc-800/40"
+      aria-hidden
+    />
+  ),
+});
 import { useInfiniteDiscover } from "@/hooks/api/useMovies";
 import type { Movie } from "@/types/movie";
 import { siteConfig } from "@/config/site";
@@ -28,7 +38,18 @@ export default function ExploreDialog({
   isPaginationEnabled = false,
 }: ExploreDialogProps) {
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  const exploreScrollRef = useRef<HTMLDivElement>(null);
   const paginationLockRef = useRef(false);
+  const [gridMounted, setGridMounted] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setGridMounted(false);
+      return;
+    }
+    const id = requestAnimationFrame(() => setGridMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -53,8 +74,7 @@ export default function ExploreDialog({
   } = useInfiniteDiscover(
     discoverType || "latest",
     discoverContent,
-
-    isPaginationEnabled,
+    isOpen && isPaginationEnabled,
   );
 
   const allMovies = useMemo(() => {
@@ -141,24 +161,36 @@ export default function ExploreDialog({
       {({ handleClose }) => (
         <div className="relative flex flex-col">
           <DialogHeader title={title} onClose={handleClose} variant="default" />
-          <div className="px-6 sm:px-10 md:px-14 lg:px-16 xl:px-20">
-            <MovieGrid
-              movies={allMovies}
-              onMovieClick={onMovieClick}
-              columns={4}
-              fullWidth
-              disableHover={true}
-              disableAnimation={true}
-              isLoading={
-                isPaginationEnabled &&
-                isPaginationLoading &&
-                allMovies.length === 0
-              }
-            />
-            {isPaginationEnabled && hasNextPage && (
+          <div
+            ref={exploreScrollRef}
+            className="max-h-[calc(90vh-4.5rem)] overflow-y-auto px-6 sm:px-10 md:px-14 lg:px-16 xl:px-20 no-scrollbar"
+          >
+            {gridMounted ? (
+              <MovieGrid
+                movies={allMovies}
+                onMovieClick={onMovieClick}
+                columns={4}
+                fullWidth
+                disableHover={true}
+                disableAnimation={true}
+                virtualize={isPaginationEnabled}
+                scrollElementRef={exploreScrollRef}
+                isLoading={
+                  isPaginationEnabled &&
+                  isPaginationLoading &&
+                  allMovies.length === 0
+                }
+              />
+            ) : (
+              <div
+                className="min-h-[40vh] animate-pulse rounded-md bg-zinc-800/40"
+                aria-hidden
+              />
+            )}
+            {gridMounted && isPaginationEnabled && hasNextPage && (
               <div ref={loadMoreRef} className="h-10" aria-hidden="true" />
             )}
-            {isPaginationEnabled && isFetchingNextPage && (
+            {gridMounted && isPaginationEnabled && isFetchingNextPage && (
               <p className="pb-6 text-center text-sm text-zinc-400">
                 Loading more...
               </p>

@@ -1,5 +1,6 @@
 /** Routes that prefetch heavy RSC/data and compete with the current page. */
 const NO_PREFETCH_PATHS = new Set([
+  "/browse",
   "/browse/pornstars",
   "/browse/movies",
   "/browse/tv-shows",

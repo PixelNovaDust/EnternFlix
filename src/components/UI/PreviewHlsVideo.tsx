@@ -53,6 +53,8 @@ const PreviewHlsVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
       playAttemptedRef.current = false;
       frameReportedRef.current = false;
       let cancelled = false;
+      let manifestFallback: ReturnType<typeof setTimeout> | undefined;
+      let detachFragBuffered: (() => void) | undefined;
 
       const notifyReady = () => {
         if (cancelled || readyNotifiedRef.current) return;
@@ -76,24 +78,38 @@ const PreviewHlsVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
           hls.loadSource(src);
           hls.attachMedia(video);
 
-          const onManifestParsed = () => {
+          let bufferedMain = false;
+
+          const onFragBuffered = (
+            _event: string,
+            data: { frag?: { type?: string } },
+          ) => {
+            if (bufferedMain || cancelled) return;
+            if (data.frag?.type !== "main") return;
+            bufferedMain = true;
+            if (manifestFallback) clearTimeout(manifestFallback);
             attemptPlayOnce();
-          };
-
-          const onFirstFragment = () => {
             notifyReady();
-            hls.off(Hls.Events.FRAG_BUFFERED, onFirstFragment);
           };
 
-          hls.on(Hls.Events.MANIFEST_PARSED, onManifestParsed);
-          hls.on(Hls.Events.FRAG_BUFFERED, onFirstFragment);
+          hls.on(Hls.Events.FRAG_BUFFERED, onFragBuffered);
+          detachFragBuffered = () => {
+            hls.off(Hls.Events.FRAG_BUFFERED, onFragBuffered);
+          };
+
+          manifestFallback = setTimeout(() => {
+            if (!playAttemptedRef.current) {
+              attemptPlayOnce();
+              notifyReady();
+            }
+          }, 1200);
           return;
         }
 
         if (video.canPlayType("application/vnd.apple.mpegurl") !== "") {
           video.src = src;
           video.addEventListener(
-            "loadeddata",
+            "canplay",
             () => {
               attemptPlayOnce();
               notifyReady();
@@ -107,6 +123,8 @@ const PreviewHlsVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
 
       return () => {
         cancelled = true;
+        if (manifestFallback) clearTimeout(manifestFallback);
+        detachFragBuffered?.();
         const hls = hlsRef.current;
         if (hls) {
           hls.destroy();
@@ -140,7 +158,7 @@ const PreviewHlsVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
         className={className}
         muted={muted}
         playsInline
-        preload="metadata"
+        preload="auto"
         disablePictureInPicture
         onEnded={onEnded}
         onPlay={onPlay}

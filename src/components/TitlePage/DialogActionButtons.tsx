@@ -6,8 +6,10 @@ import IconButton from "@/components/Button/IconButton";
 import Tooltip from "@/components/UI/Tooltip";
 import { DialogActionButtonsProps } from "@/types/title";
 import { useTransition } from "@/contexts/TransitionContext";
-import { useDialogManager } from "@/hooks/ui/useDialogManager";
+import { useDialogActions } from "@/hooks/ui/useDialogManager";
 import { buildWatchUrl } from "@/utils/contentHelpers";
+import { lockWatchLandscapeOrientation } from "@/utils/watchLandscape";
+import { usePrefetchWatchPlayback } from "@/hooks/api/usePrefetchWatchPlayback";
 
 function DialogActionButtons({
   title,
@@ -18,7 +20,8 @@ function DialogActionButtons({
   onLikeClick,
 }: DialogActionButtonsProps) {
   const { navigateWithTransition } = useTransition();
-  const { dismissAllDialogs } = useDialogManager();
+  const { dismissAllDialogs } = useDialogActions();
+  const prefetchWatchPlayback = usePrefetchWatchPlayback();
 
   const handlePlayClick = () => {
     if (!contentId) return;
@@ -27,12 +30,15 @@ function DialogActionButtons({
     const currentParams =
       typeof window === "undefined" ? "" : window.location.search;
 
+    prefetchWatchPlayback(contentId, contentType);
+    void lockWatchLandscapeOrientation();
     navigateWithTransition(
       buildWatchUrl(contentId, contentType, {
         from: pathname,
         search: currentParams,
       }),
       dismissAllDialogs,
+      { delayMs: 0 },
     );
   };
 

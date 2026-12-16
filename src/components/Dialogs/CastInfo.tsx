@@ -1,16 +1,27 @@
 "use client";
 
 import SocialLinks from "@/components/Social/SocialLinks";
-import type { Person } from "@/types/movie";
-import type { SocialAccount } from "@/types/social";
+import type { PersonDetailData } from "@/services/content/personContent";
 import { useMemo, memo } from "react";
+import { socialAccountsFromPerson } from "@/services/content/personSocialAccounts";
+import {
+  TitleDialogAboutBodySkeleton,
+  TitleDialogMetadataSkeleton,
+  TitleDialogOverviewSkeleton,
+} from "@/components/TitlePage/titleDialogSkeletonParts";
+import { CAST_DIALOG_BODY_CLASS } from "@/components/TitlePage/titleDialogHeroMetrics";
 
 interface CastInfoProps {
   castName: string;
-  personData?: Person;
+  personData?: PersonDetailData;
+  detailLoading?: boolean;
 }
 
-function CastInfo({ castName, personData }: CastInfoProps) {
+function CastInfo({
+  castName,
+  personData,
+  detailLoading = false,
+}: CastInfoProps) {
   const handleScrollToAbout = useMemo(
     () => () => {
       const aboutSection = document.getElementById("about-section");
@@ -41,43 +52,66 @@ function CastInfo({ castName, personData }: CastInfoProps) {
     [personData?.birthDate, formatDate],
   );
 
-  const socialAccounts: SocialAccount[] =
-    personData?.socialPresence?.flatMap((account) =>
-      account.platformSlug
-        ? [
-            {
-              platformId:
-                account.platformId != null
-                  ? String(account.platformId)
-                  : undefined,
-              platformSlug: account.platformSlug,
-              username: account.username,
-              verified: account.verified,
-              available: account.available,
-            },
-          ]
-        : [],
-    ) ?? [];
+  const socialAccounts = useMemo(
+    () => socialAccountsFromPerson(personData),
+    [personData],
+  );
+  const socialPending =
+    detailLoading && socialAccounts.length === 0 && Boolean(personData);
+
+  if (!personData && !detailLoading) {
+    return null;
+  }
+
+  if (!personData && detailLoading) {
+    return (
+      <div className="bg-zinc-900">
+        <div className={CAST_DIALOG_BODY_CLASS}>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <TitleDialogOverviewSkeleton />
+            <TitleDialogMetadataSkeleton />
+          </div>
+          <div className="mt-12">
+            <h2 className="text-white/80 text-lg sm:text-xl mb-4 sm:mb-6">
+              About{" "}
+              <span className="font-medium text-xl sm:text-2xl">{castName}</span>
+            </h2>
+            <TitleDialogAboutBodySkeleton />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!personData) {
+    return null;
+  }
+
+  const bioPending = detailLoading && !personData.bio?.trim();
+  const sidebarEmpty =
+    detailLoading &&
+    !personData.aliases?.length &&
+    !personData.careerStatus &&
+    !(personData.debutYear ?? personData.career?.startYear) &&
+    !personData.tags?.length;
 
   return (
     <>
-      {}
-      {personData && (
-        <div className="bg-zinc-900">
-          <div className="px-4 md:px-16 py-8">
-            {}
+      <div className="bg-zinc-900">
+          <div className={CAST_DIALOG_BODY_CLASS}>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              {}
-              {personData.bio && (
+              {bioPending ? (
+                <TitleDialogOverviewSkeleton />
+              ) : personData.bio ? (
                 <div>
                   <p className="text-white/80 text-xs sm:text-sm md:text-[15px] leading-relaxed">
                     {personData.bio}
                   </p>
                 </div>
-              )}
+              ) : null}
 
-              {}
               <div className="space-y-1.5 sm:space-y-2">
+                {sidebarEmpty ? <TitleDialogMetadataSkeleton /> : null}
                 {personData.aliases && personData.aliases.length > 0 && (
                   <div className="text-xs sm:text-sm">
                     <span className="text-gray-400">Also Known As: </span>
@@ -182,7 +216,6 @@ function CastInfo({ castName, personData }: CastInfoProps) {
               </div>
             </div>
 
-            {}
             <div id="about-section" className="mt-12">
               <h2 className="text-white/80 text-lg sm:text-xl mb-4 sm:mb-6">
                 About{" "}
@@ -192,6 +225,10 @@ function CastInfo({ castName, personData }: CastInfoProps) {
               </h2>
 
               <div className="space-y-2">
+                {detailLoading && personData.seededFromList ? (
+                  <TitleDialogAboutBodySkeleton />
+                ) : (
+                  <>
                 {personData.aliases && personData.aliases.length > 0 && (
                   <div className="text-xs sm:text-sm">
                     <span className="text-gray-400">Also Known As: </span>
@@ -406,13 +443,20 @@ function CastInfo({ castName, personData }: CastInfoProps) {
                     </span>
                   </div>
                 )}
+                  </>
+                )}
               </div>
             </div>
 
-            <SocialLinks accounts={socialAccounts} className="mt-8" />
+            {(socialAccounts.length > 0 || socialPending) && (
+              <SocialLinks
+                accounts={socialAccounts}
+                loading={socialPending}
+                className="mt-8"
+              />
+            )}
           </div>
         </div>
-      )}
     </>
   );
 }

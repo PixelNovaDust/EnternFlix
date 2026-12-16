@@ -24,16 +24,10 @@ describe("shouldRetryQuery", () => {
     expect(shouldRetryQuery(MAX_RETRIES, err(500))).toBe(false);
   });
 
-  it("retries on network/unknown errors (no response.status)", () => {
-    expect(shouldRetryQuery(0, err())).toBe(true);
-    expect(shouldRetryQuery(MAX_RETRIES - 1, err())).toBe(true);
-    expect(shouldRetryQuery(MAX_RETRIES, err())).toBe(false);
-  });
-
-  it("handles null/undefined errors safely", () => {
-    expect(shouldRetryQuery(0, null)).toBe(true);
-    expect(shouldRetryQuery(0, undefined)).toBe(true);
-    expect(shouldRetryQuery(MAX_RETRIES, null)).toBe(false);
+  it("does not retry on network/timeout errors (no response.status)", () => {
+    expect(shouldRetryQuery(0, err())).toBe(false);
+    expect(shouldRetryQuery(0, null)).toBe(false);
+    expect(shouldRetryQuery(0, undefined)).toBe(false);
   });
 });
 

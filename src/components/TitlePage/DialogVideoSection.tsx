@@ -6,6 +6,8 @@ import VideoPlayer from "./VideoPlayer";
 import VideoControls from "./VideoControls";
 import DialogActionButtons from "./DialogActionButtons";
 import { DialogVideoSectionProps } from "@/types/title";
+import { useTitleDialogPreviewPath } from "@/contexts/TitleDialogPlaybackContext";
+import { TITLE_DIALOG_HERO_CLASS } from "./titleDialogHeroMetrics";
 
 export default function DialogVideoSection({
   data,
@@ -15,6 +17,8 @@ export default function DialogVideoSection({
   const [videoEnded, setVideoEnded] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  const previewVideoPath = useTitleDialogPreviewPath();
 
   const handleVideoEnded = () => {
     setIsVideoPlaying(false);
@@ -35,7 +39,7 @@ export default function DialogVideoSection({
   };
 
   return (
-    <div className="relative h-[35vh] sm:h-[40vh] md:h-[50vh] lg:h-[55vh] w-full overflow-hidden bg-zinc-900 -mb-px">
+    <div className={TITLE_DIALOG_HERO_CLASS}>
       {data && (
         <>
           <VideoPlayer
@@ -43,6 +47,7 @@ export default function DialogVideoSection({
             isMuted={isMuted}
             videoRef={videoRef}
             data={data}
+            previewVideoPath={previewVideoPath}
             onVideoEnded={handleVideoEnded}
             onVideoLoaded={handleVideoLoaded}
           />
@@ -79,7 +84,6 @@ export default function DialogVideoSection({
             onClose={onClose}
           />
 
-          {}
           {isVideoPlaying && (
             <VideoControls
               isMuted={isMuted}
@@ -87,7 +91,6 @@ export default function DialogVideoSection({
             />
           )}
 
-          {}
           {videoEnded && (
             <div className="absolute bottom-4 sm:bottom-5 md:bottom-6 right-4 sm:right-5 md:right-6">
               <button

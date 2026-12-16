@@ -24,10 +24,11 @@ import {
   type PublicBanner,
   type PublicContentList,
 } from "@/services/content/contentAdapter";
-import {
-  normalizePersonListItem,
-  type PublicPersonListItem,
-} from "@/services/content/personAdapter";
+import { fetchPersonsListPage } from "@/services/content/personsListPage";
+import type {
+  PersonListSort,
+  PersonSortDirection,
+} from "@/constants/personSearchSort";
 
 interface DiscoverPageData {
   items: Movie[];
@@ -100,63 +101,20 @@ export const useSearch = (
 
 export const usePersonsSearch = (
   query: string,
-  sort: "alphabetical" | "recent" | "latest" = "alphabetical",
-  direction: "asc" | "desc" = "asc",
+  sort: PersonListSort = "alphabetical",
+  direction: PersonSortDirection = "asc",
   enabled: boolean = true,
 ) =>
   useInfiniteQuery<PersonsSearchPage, Error>({
     queryKey: queryKeys.personsSearch(query, sort, direction),
-    queryFn: async ({ pageParam = 1 }) => {
-      const requestedPage = Number(pageParam);
-      const endpoint = query
-        ? requests.fetchPersonsSearch(query, {
-            sort,
-            direction,
-            page: requestedPage,
-            size: 20,
-          })
-        : requests.fetchPersons({
-            page: requestedPage,
-            size: 20,
-            sort,
-            direction,
-          });
-      const { data } =
-        await customAxios.get<ApiResponse<PublicPersonListItem[]>>(endpoint);
-      const pagination = data.meta?.pagination;
-      const results = (Array.isArray(data.data) ? data.data : []).map(
-        normalizePersonListItem,
-      );
-      const totalElements =
-        Number(pagination?.totalElements) ||
-        (requestedPage === 1 ? results.length : 0);
-      const totalPages =
-        Number(pagination?.totalPages) ||
-        Math.ceil(totalElements / Math.max(Number(pagination?.size) || 20, 1));
-
-      return {
-        results,
-        requestedPage,
-        pagination: {
-          page: Number(pagination?.page) || requestedPage,
-          size: Number(pagination?.size) || 20,
-          totalElements,
-          totalPages,
-          hasNext:
-            typeof pagination?.hasNext === "boolean"
-              ? pagination.hasNext
-              : requestedPage < totalPages,
-          hasPrevious:
-            typeof pagination?.hasPrevious === "boolean"
-              ? pagination.hasPrevious
-              : requestedPage > 1,
-        },
-      };
-    },
+    queryFn: ({ pageParam = 1 }) =>
+      fetchPersonsListPage(query, sort, direction, Number(pageParam)),
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>
       lastPage.pagination.hasNext ? lastPage.requestedPage + 1 : undefined,
     placeholderData: keepPreviousData,
+    staleTime: STALE_TIMES.CONTENT,
+    retry: false,
     enabled,
   });
 

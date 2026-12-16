@@ -1,28 +1,38 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
-import dynamic from "next/dynamic";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { resetDialogRestorationGuard } from "@/hooks/ui/useDialogManager";
 import { usePlayback } from "@/hooks/api/usePlayback";
 import { useTitle } from "@/hooks/api/useTitle";
 import type { PlaybackInfo } from "@/types/playback";
 import { useKeyboardShortcuts } from "@/hooks/video/useKeyboardShortcuts";
-import { useSubtitles } from "@/hooks/video/useSubtitles";
+import { usePlaybackClock } from "@/hooks/video/usePlaybackClock";
 import { useControlFeedback } from "@/hooks/video/useControlFeedback";
 import { useControlsVisibility } from "@/hooks/video/useControlsVisibility";
 import { useVideoControls } from "@/hooks/video/useVideoControls";
 import { logger } from "@/lib/logger/logger";
+import { logPlaybackAnalytics } from "@/lib/video/playbackAnalytics";
+import {
+  PLAYBACK_QUALITY_AUTO,
+  type PlaybackQualitySelection,
+} from "@/utils/playbackQualityLevel";
+import { VIDEO_CONTROLS } from "@/constants/video";
 import { getPlaybackBufferRatio } from "@/utils/videoHelpers";
-import { preferredHlsStartLevelIndex } from "@/utils/playbackQualityLevel";
 import { useHLSPlayer } from "@/hooks/video/useHLSPlayer";
 import { useFullscreen } from "@/hooks/video/useFullscreen";
-const HLSVideoPlayer = dynamic(() => import("./HLSVideoPlayer"), {
-  ssr: false,
-});
+import { useWatchLandscapeMode } from "@/hooks/video/useWatchLandscapeMode";
+import { isWatchLandscapeViewport } from "@/utils/watchLandscape";
+import {
+  isWatchDoubleTapSeekPair,
+  resolveWatchDoubleTapZone,
+  watchDoubleTapSeekDelta,
+  type WatchDoubleTapZone,
+} from "@/utils/watchDoubleTapSeek";
+import HLSVideoPlayer from "./HLSVideoPlayer";
 import VideoHeader from "./VideoHeader";
-import SubtitleDisplay from "./SubtitleDisplay";
-import PlaybackControls from "./PlaybackControls";
+import WatchSubtitleLayer from "./WatchSubtitleLayer";
+import WatchTimedPlaybackControls from "./WatchTimedPlaybackControls";
 import PausedOverlay from "./PausedOverlay";
 import ReportIssueDialog from "./ReportIssueDialog";
 import { LoadingState, ErrorState } from "./VideoStates";
@@ -33,6 +43,7 @@ interface WatchPageContentProps {
   contentType: "movie" | "tv" | "scene";
   seasonId?: string | null;
   episodeId?: string | null;
+  initialPlaybackInfo?: PlaybackInfo;
 }
 
 export default function WatchPageContent({
@@ -40,25 +51,41 @@ export default function WatchPageContent({
   contentType,
   seasonId,
   episodeId,
+  initialPlaybackInfo,
 }: WatchPageContentProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [bufferedRatio, setBufferedRatio] = useState(0);
   const [isBuffering, setIsBuffering] = useState(false);
+  const playbackClock = usePlaybackClock();
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
+  const [qualitySelection, setQualitySelection] =
+    useState<PlaybackQualitySelection>(PLAYBACK_QUALITY_AUTO);
+  const [subtitleTrackId, setSubtitleTrackId] = useState<string | null>(null);
+  const [audioTrackId, setAudioTrackId] = useState<string | null>(null);
 
-  const { data: playbackData, isError, isLoading: isPlaybackLoading } =
-    usePlayback(contentType, contentId, true, seasonId, episodeId);
+  const sessionStartedAtMs = useRef(performance.now()).current;
+  const analyticsContext = useMemo(
+    () => ({ contentId, contentType }),
+    [contentId, contentType],
+  );
 
-  const { data: titleData } = useTitle(contentId, Boolean(contentId));
+  const {
+    data: playbackData,
+    isError,
+    isLoading: isManifestLoading,
+    isRefining,
+    isFetching: isManifestFetching,
+  } = usePlayback(contentType, contentId, true, seasonId, episodeId);
+
+  const needsClientTitle = Boolean(contentId) && !initialPlaybackInfo;
+  const { data: titleData } = useTitle(contentId, needsClientTitle);
 
   const playbackInfo: PlaybackInfo | undefined =
     playbackData?.info ??
+    initialPlaybackInfo ??
     (titleData?.content
       ? {
           title: titleData.content.title ?? "Untitled",
@@ -70,10 +97,17 @@ export default function WatchPageContent({
         }
       : undefined);
 
-  const { isLoading, error, showVideo, handleManifestParsed, handleError } =
-    useHLSPlayer();
+  const {
+    isLoading,
+    error,
+    showVideo,
+    handleManifestParsed,
+    handleError,
+    resetPlayerState,
+  } = useHLSPlayer();
   const { isFullscreen, toggleFullscreen, exitFullscreen } =
     useFullscreen(containerRef);
+  const watchLandscapeMode = useWatchLandscapeMode();
   const {
     videoRef,
     volume,
@@ -82,6 +116,7 @@ export default function WatchPageContent({
     handleSeek,
     handleForward,
     handleBackward,
+    handleSeekBySeconds,
     handleVolumeChange,
     handleVolumeUp,
     handleVolumeDown,
@@ -89,58 +124,225 @@ export default function WatchPageContent({
   } = useVideoControls();
 
   const { activeControl, triggerFeedback } = useControlFeedback();
-  const { showControls, handleMouseMove, handleMouseLeave } =
-    useControlsVisibility(isPlaying);
-  const { currentSubtitle } = useSubtitles(
-    playbackData?.subtitles?.tracks || [],
-    playbackData?.subtitles?.defaultTrackId || null,
-    currentTime,
-  );
+  const {
+    showControls,
+    revealControls,
+    handleMouseMove,
+    handleMouseLeave,
+    handleControlsPointerEnter,
+    handleControlsPointerLeave,
+  } = useControlsVisibility(isPlaying);
+  useEffect(() => {
+    const subtitles = playbackData?.subtitles;
+    if (!subtitles) {
+      setSubtitleTrackId(null);
+      return;
+    }
+    setSubtitleTrackId(subtitles.defaultTrackId ?? null);
+  }, [contentId, contentType, playbackData?.subtitles]);
+
+  useEffect(() => {
+    const tracks = playbackData?.audio?.tracks ?? [];
+    if (tracks.length === 0) {
+      setAudioTrackId(null);
+      return;
+    }
+    const preferred =
+      tracks.find((t) => t.isDefault)?.id ?? tracks[0]?.id ?? null;
+    setAudioTrackId(preferred);
+  }, [contentId, contentType, playbackData?.audio?.tracks]);
 
   const sourcePath = searchParams.get("from");
 
-  const lastTapRef = useRef<number>(0);
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (typeof window === "undefined") return;
-    if (!window.matchMedia("(max-width: 1023px)").matches) return;
+  const isWatchControlTarget = (target: EventTarget | null) => {
+    if (!(target instanceof HTMLElement)) return false;
+    return Boolean(
+      target.closest(
+        "button, input, a, [role='button'], [data-progress-track], [data-watch-settings], [data-watch-audio-subtitles]",
+      ),
+    );
+  };
 
-    const target = e.target as HTMLElement;
-    if (
-      target.closest("button") ||
-      target.closest("input") ||
-      target.closest("a") ||
-      target.closest("[role='button']")
-    ) {
+  const prefersTouchPlayback = useCallback(() => {
+    if (typeof window === "undefined") return false;
+    return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  }, []);
+
+  const suppressVideoClickUntilRef = useRef(0);
+
+  const handleVideoClick = useCallback(() => {
+    if (Date.now() < suppressVideoClickUntilRef.current) return;
+    revealControls();
+    if (prefersTouchPlayback() && isPlaying) {
       return;
     }
+    handlePlayPause();
+  }, [revealControls, prefersTouchPlayback, isPlaying, handlePlayPause]);
 
+  const lastTouchTapRef = useRef<{
+    at: number;
+    zone: WatchDoubleTapZone;
+  }>({ at: 0, zone: "center" });
+
+  const isDoubleTapSeekDevice = useCallback(() => {
+    return isWatchLandscapeViewport() || prefersTouchPlayback();
+  }, [prefersTouchPlayback]);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (isWatchControlTarget(e.target)) return;
+
+    revealControls();
+
+    if (!isDoubleTapSeekDevice()) return;
+
+    const touch = e.touches[0];
+    const root = containerRef.current;
+    if (!touch || !root) return;
+
+    const rect = root.getBoundingClientRect();
+    const relativeX = touch.clientX - rect.left;
+    const zone = resolveWatchDoubleTapZone(relativeX, rect.width);
     const now = Date.now();
-    const DOUBLE_TAP_DELAY = 300;
-    if (now - lastTapRef.current < DOUBLE_TAP_DELAY) {
-      toggleFullscreen();
+    const last = lastTouchTapRef.current;
+
+    if (isWatchDoubleTapSeekPair(last.at, last.zone, now, zone)) {
+      const delta = watchDoubleTapSeekDelta(zone);
+      if (delta !== null) {
+        handleSeekBySecondsWithClock(delta);
+        triggerFeedback(delta < 0 ? "backward" : "forward");
+        suppressVideoClickUntilRef.current =
+          now + VIDEO_CONTROLS.DOUBLE_TAP_MAX_INTERVAL_MS + 100;
+        lastTouchTapRef.current = { at: 0, zone: "center" };
+        return;
+      }
     }
-    lastTapRef.current = now;
+
+    lastTouchTapRef.current = { at: now, zone };
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse") return;
+    if (isWatchControlTarget(e.target)) return;
+    revealControls();
   };
 
   useEffect(() => {
-    if (playbackData?.durationSec) {
-      setDuration(playbackData.durationSec);
+    logPlaybackAnalytics("session_start", analyticsContext, {
+      startedAtMs: Math.round(sessionStartedAtMs),
+    });
+  }, [analyticsContext, sessionStartedAtMs]);
+
+  const watchTargetKey = `${contentType}|${contentId}|${seasonId ?? ""}|${episodeId ?? ""}`;
+  const watchTargetInitializedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (watchTargetInitializedRef.current === watchTargetKey) return;
+    watchTargetInitializedRef.current = watchTargetKey;
+    resetPlayerState();
+    playbackClock.reset();
+    setIsPlaying(false);
+    setIsBuffering(false);
+  }, [watchTargetKey, resetPlayerState, playbackClock]);
+
+  useEffect(() => {
+    setQualitySelection(PLAYBACK_QUALITY_AUTO);
+  }, [contentId, contentType]);
+
+  const refineSkippedLoggedRef = useRef(false);
+  useEffect(() => {
+    refineSkippedLoggedRef.current = false;
+  }, [contentId, contentType]);
+
+  useEffect(() => {
+    if (!playbackData?.streaming.ladderValidated) return;
+    if (refineSkippedLoggedRef.current) return;
+    refineSkippedLoggedRef.current = true;
+    logPlaybackAnalytics("refine_skipped", analyticsContext, {
+      reason: "ladderValidated",
+    });
+  }, [playbackData?.streaming.ladderValidated, analyticsContext]);
+
+  const refineStartedAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (playbackData?.streaming.ladderValidated) return;
+    if (isRefining) {
+      if (refineStartedAtRef.current === null) {
+        refineStartedAtRef.current = performance.now();
+        logPlaybackAnalytics("refine_start", analyticsContext);
+      }
+      return;
     }
-  }, [playbackData?.durationSec]);
+    if (refineStartedAtRef.current !== null) {
+      logPlaybackAnalytics("refine_complete", analyticsContext, {
+        durationMs: Math.round(
+          performance.now() - refineStartedAtRef.current,
+        ),
+      });
+      refineStartedAtRef.current = null;
+    }
+  }, [isRefining, analyticsContext, playbackData?.streaming.ladderValidated]);
+
+  useEffect(() => {
+    if (playbackData?.durationSec) {
+      playbackClock.setDuration(playbackData.durationSec);
+    }
+  }, [playbackData?.durationSec, playbackClock]);
+
+  const handleBufferingChange = useCallback(
+    (buffering: boolean) => {
+      setIsBuffering(buffering);
+      if (buffering) {
+        logPlaybackAnalytics("rebuffer_start", analyticsContext, {
+          currentTime: videoRef.current?.currentTime ?? 0,
+        });
+      }
+    },
+    [analyticsContext, videoRef],
+  );
 
   const syncBufferedRange = useCallback(() => {
     const video = videoRef.current;
     if (video) {
-      setBufferedRatio(getPlaybackBufferRatio(video));
+      playbackClock.setBufferedRatio(getPlaybackBufferRatio(video));
     }
-  }, []);
+  }, [playbackClock]);
 
   const handleTimeUpdate = useCallback(
     (time: number) => {
-      setCurrentTime(time);
+      playbackClock.setCurrentTime(time);
       syncBufferedRange();
     },
-    [syncBufferedRange],
+    [playbackClock, syncBufferedRange],
+  );
+
+  const handleDurationChange = useCallback(
+    (nextDuration: number) => {
+      playbackClock.setDuration(nextDuration, { immediate: true });
+    },
+    [playbackClock],
+  );
+
+  const handleSeekWithClock = useCallback(
+    (time: number) => {
+      handleSeek(time);
+      playbackClock.setCurrentTime(time, { immediate: true });
+      syncBufferedRange();
+    },
+    [handleSeek, playbackClock, syncBufferedRange],
+  );
+
+  const handleSeekBySecondsWithClock = useCallback(
+    (seconds: number) => {
+      const video = videoRef.current;
+      const next =
+        video && Number.isFinite(video.currentTime)
+          ? video.currentTime + seconds
+          : seconds;
+      handleSeekBySeconds(seconds);
+      playbackClock.setCurrentTime(next, { immediate: true });
+      syncBufferedRange();
+    },
+    [handleSeekBySeconds, playbackClock, syncBufferedRange, videoRef],
   );
 
   const handleBack = () => {
@@ -182,29 +384,34 @@ export default function WatchPageContent({
     onTriggerFeedback: triggerFeedback,
   });
 
-  const hasPlaybackError = isError || !!error;
+  const manifestStillTrying = isManifestLoading || isManifestFetching;
+  const showPlaybackLoading =
+    (!playbackData && manifestStillTrying) || (isLoading && !showVideo);
+  const hasPlaybackError =
+    (!!error || (isError && !manifestStillTrying));
   const errorMessage =
-    error || (isError ? "Playback is currently unavailable." : null);
+    error ||
+    (isError && !manifestStillTrying
+      ? "Playback is currently unavailable."
+      : null);
 
   return (
     <div
       ref={containerRef}
-      className={`fixed inset-0 z-[9999] bg-black ${isFullscreen ? "force-landscape" : ""}`}
+      className={`fixed inset-0 z-[9999] bg-black ${watchLandscapeMode ? "force-landscape" : ""}`}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       onFocus={handleMouseMove}
       onBlur={handleMouseLeave}
       onTouchStart={handleTouchStart}
+      onPointerUp={handlePointerUp}
       role="application"
       aria-label="Video playback"
     >
       <VideoPlayerStyles />
 
-      {}
-      {(isPlaybackLoading || isLoading || isBuffering) &&
-        !hasPlaybackError && <LoadingState />}
+      {showPlaybackLoading && !hasPlaybackError && <LoadingState />}
 
-      {}
       {hasPlaybackError && errorMessage && (
         <ErrorState
           error={errorMessage}
@@ -213,29 +420,29 @@ export default function WatchPageContent({
         />
       )}
 
-      {}
       {!hasPlaybackError && !isLoading && !isPlaying && playbackInfo && (
         <PausedOverlay info={playbackInfo} onPlay={handlePlayPause} />
       )}
 
-      {}
       <VideoHeader
         showControls={showControls && !isLoading}
         forceVisible={hasPlaybackError}
-        isFullscreen={isFullscreen}
         onBack={handleBack}
         onReport={() => setIsReportDialogOpen(true)}
       />
 
-      {}
       {!hasPlaybackError && playbackData?.streaming && (
         <HLSVideoPlayer
           ref={videoRef}
           masterPlaylistUrl={playbackData.streaming.masterPlaylist}
-          startLevelIndex={preferredHlsStartLevelIndex(
-            playbackData.video?.qualities,
-            playbackData.video?.defaultQuality,
-          )}
+          playbackSourceUrl={
+            playbackData.streaming.playbackSourceUrl ??
+            playbackData.streaming.masterPlaylist
+          }
+          maxAdaptiveQualityName={playbackData.video?.defaultQuality}
+          selectedQualityName={qualitySelection}
+          analyticsContext={analyticsContext}
+          sessionStartedAtMs={sessionStartedAtMs}
           showVideo={showVideo}
           onManifestParsed={handleManifestParsed}
           onError={handleError}
@@ -243,36 +450,54 @@ export default function WatchPageContent({
           onPause={() => setIsPlaying(false)}
           onTimeUpdate={handleTimeUpdate}
           onBufferProgress={syncBufferedRange}
-          onBufferingChange={setIsBuffering}
-          onDurationChange={setDuration}
-          onVideoClick={handlePlayPause}
+          onBufferingChange={handleBufferingChange}
+          onDurationChange={handleDurationChange}
+          onVideoClick={handleVideoClick}
         />
       )}
 
-      {}
-      {!hasPlaybackError && <SubtitleDisplay subtitle={currentSubtitle} />}
+      {!hasPlaybackError && (
+        <WatchSubtitleLayer
+          clock={playbackClock}
+          tracks={playbackData?.subtitles?.tracks ?? []}
+          selectedTrackId={subtitleTrackId}
+        />
+      )}
 
-      {}
       {!hasPlaybackError && !isLoading && (
-        <PlaybackControls
+        <WatchTimedPlaybackControls
+          clock={playbackClock}
           isPlaying={isPlaying}
-          currentTime={currentTime}
-          duration={duration}
           volume={volume}
           isMuted={isMuted}
           isFullscreen={isFullscreen}
           showControls={showControls}
           activeControl={activeControl}
           title={playbackInfo?.title}
-          bufferedPercent={bufferedRatio * 100}
+          seekSprite={playbackData?.seekSprite}
+          videoQualities={playbackData?.video?.qualities}
+          qualitySelection={qualitySelection}
+          onQualityChange={setQualitySelection}
+          subtitleTracks={playbackData?.subtitles?.tracks}
+          languageSelection={subtitleTrackId}
+          onLanguageChange={setSubtitleTrackId}
+          defaultLanguageLabel={
+            playbackData?.defaultLanguage ??
+            playbackData?.audio?.defaultLanguage
+          }
+          audioTracks={playbackData?.audio?.tracks}
+          audioTrackId={audioTrackId}
+          onAudioTrackChange={setAudioTrackId}
           onPlayPause={handlePlayPause}
-          onSeek={handleSeek}
+          onSeek={handleSeekWithClock}
           onForward={handleForward}
           onBackward={handleBackward}
           onVolumeChange={handleVolumeChange}
           onToggleMute={toggleMute}
           onToggleFullscreen={toggleFullscreen}
           onTriggerFeedback={triggerFeedback}
+          onPointerEnterControls={handleControlsPointerEnter}
+          onPointerLeaveControls={handleControlsPointerLeave}
         />
       )}
 
@@ -287,7 +512,7 @@ export default function WatchPageContent({
           });
           setIsReportDialogOpen(false);
         }}
-        isFullscreen={isFullscreen}
+        isFullscreen={isFullscreen || watchLandscapeMode}
       />
     </div>
   );

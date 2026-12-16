@@ -14,9 +14,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        APP_ENV: dev
-        APP_VERSION: dev-local
     image: enternflix:dev
     container_name: enternflix-dev
     env_file:

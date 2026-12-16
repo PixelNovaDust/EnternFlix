@@ -46,6 +46,8 @@ export interface Asset {
   keys: AssetKey[];
 }
 
+import type { TitleSeason } from "@/services/content/titleEpisodes";
+
 export interface Movie {
   id: string;
   slug?: string;
@@ -68,6 +70,7 @@ export interface Movie {
 
   numberOfSeasons?: number;
   numberOfEpisodes?: number;
+  seasons?: TitleSeason[];
   lastAirDate?: string;
 
   runtime?: number;
@@ -126,9 +129,9 @@ export interface Person {
     featuredContent?: string[];
   };
   socialPresence?: Array<{
-
     platformId?: number | string;
-    platformSlug: string;
+    platformSlug?: string;
+    platform?: string;
     username: string;
     verified: boolean;
     available: boolean;

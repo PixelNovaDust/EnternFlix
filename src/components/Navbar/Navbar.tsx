@@ -54,8 +54,6 @@ const Navbar = ({ classname = "" }: NavbarProps) => {
             width={150}
             src="/logo.png"
             alt="EnternFlix"
-            loading="eager"
-            priority
             className="cursor-pointer h-8 md:h-10 w-auto object-contain hover:opacity-90 transition"
           />
         </AppLink>

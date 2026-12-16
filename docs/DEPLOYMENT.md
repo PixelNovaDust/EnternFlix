@@ -46,7 +46,13 @@ Open `http://localhost:3000`.
 
 The image is environment-agnostic. It is built with fixed placeholders for every `NEXT_PUBLIC_*` value; `docker/entrypoint.sh` runs `docker/inject-runtime-env.mjs` at container start to replace them (client bundle, `remotePatterns`, CSP headers) with the container's environment. Changing configuration therefore never needs a rebuild.
 
-Runtime variables: `NEXT_PUBLIC_CUSTOM_API_URL`, `NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL`, `NEXT_PUBLIC_SITE_URL` (required — the container exits without them), plus `NEXT_PUBLIC_IMAGE_HOSTS`, `NEXT_PUBLIC_APP_VERSION`, `NEXT_PUBLIC_APP_ENV`, `NEXT_PUBLIC_LOG_LEVEL`, `NEXT_PUBLIC_HTTP_TIMEOUT_MS`. Placeholders live in the `Dockerfile` builder stage and in `docker/inject-runtime-env.mjs`; add new `NEXT_PUBLIC_*` variables to both.
+Runtime variables (set via compose `env_file` / `docker run -e`, e.g. sbp-miroservices `env/.env.prod` — same keys as `.env.local`):
+
+- **Required:** `NEXT_PUBLIC_CUSTOM_API_URL`, `NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL`, `NEXT_PUBLIC_SITE_URL` (container exits if any are missing)
+- **Optional:** `NEXT_PUBLIC_IMAGE_HOSTS`, `NEXT_PUBLIC_LOG_LEVEL`, `NEXT_PUBLIC_HTTP_TIMEOUT_MS`, `NEXT_PUBLIC_REFINE_HLS_LADDER`, `NEXT_PUBLIC_PROXY_CDN_MEDIA`
+- **`NEXT_PUBLIC_APP_VERSION`:** in sbp-prod compose, set automatically to the image tag (`SBP_IMAGE_TAG_ENTERNFLIX_UI`, e.g. `v2.8.0-6b1efdf1`); do not hand-edit in `env/.env.prod`.
+
+Placeholders live in the `Dockerfile` builder stage and in `docker/inject-runtime-env.mjs`; add new `NEXT_PUBLIC_*` variables to both.
 
 ### Build
 

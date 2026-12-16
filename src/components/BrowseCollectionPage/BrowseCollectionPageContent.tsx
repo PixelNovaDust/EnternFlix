@@ -6,7 +6,8 @@ import PageLayout from "@/components/Layout/PageLayout";
 import MovieGrid from "@/components/UI/MovieGrid";
 import SortDropdown, { type SortOption } from "@/components/UI/SortDropdown";
 import { useInfiniteDiscover } from "@/hooks/api/useMovies";
-import { useDialogManager } from "@/hooks/ui/useDialogManager";
+import { useDialogActions } from "@/hooks/ui/useDialogManager";
+import type { Movie } from "@/types/movie";
 
 type BrowseMode = "latest" | "recent" | "popular" | "trending";
 type ContentType = "movie" | "tv" | "all";
@@ -45,7 +46,7 @@ export default function BrowseCollectionPageContent({
     isLoading,
   } = useInfiniteDiscover(mode, contentType, true, selectedSort || undefined);
 
-  const { openInfoDialog } = useDialogManager();
+  const { openInfoDialog } = useDialogActions();
 
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
@@ -102,8 +103,8 @@ export default function BrowseCollectionPageContent({
           ? `Popular${typeSuffix}`
           : `Trending${typeSuffix}`;
 
-  const handleMovieClick = (movieId: number | string) => {
-    openInfoDialog(movieId.toString(), 10000);
+  const handleMovieClick = (movie: Movie) => {
+    openInfoDialog(String(movie.id), 10000, { seedMovie: movie });
   };
 
   return (
@@ -136,9 +137,9 @@ export default function BrowseCollectionPageContent({
             disableHover={true}
             disableAnimation={true}
             fullWidth={true}
+            virtualize
             isLoading={isLoading}
           />
-          {}
           <div ref={loadMoreRef} className="h-px" />
         </div>
       </section>

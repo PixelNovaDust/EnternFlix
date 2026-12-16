@@ -30,14 +30,9 @@ const contactLinks = [
 ];
 
 export default function Footer() {
-  const rawVersion = config.app.version;
-  const versionLabel = rawVersion
-    ? rawVersion.startsWith("v")
-      ? rawVersion
-      : `v${rawVersion}`
-    : "v0.0.0-local";
+  const versionLabel = config.app.version.trim() || "0.0.0-local";
   return (
-    <footer className="relative shrink-0 text-zinc-400 mt-8 py-8 sm:py-10 md:py-12 px-4 sm:px-6 md:px-8 lg:px-12">
+    <footer className="relative z-0 shrink-0 text-zinc-400 mt-auto pt-8 sm:pt-10 md:pt-12 pb-8 sm:pb-10 md:pb-12 px-4 sm:px-6 md:px-8 lg:px-12 bg-zinc-900">
       <div className="max-w-7xl mx-auto">
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6 sm:gap-8">
           <div className="col-span-2 sm:col-span-2 md:col-span-3 lg:col-span-1">
@@ -49,7 +44,6 @@ export default function Footer() {
           <FooterLinkGroup title="Support" links={contactLinks} />
         </div>
 
-        {}
         <div className="mt-8 sm:mt-10 md:mt-12 pt-6 sm:pt-8 border-t border-zinc-800">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
             <p className="text-xs sm:text-sm text-center md:text-left">

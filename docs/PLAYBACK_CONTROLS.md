@@ -131,9 +131,9 @@ Implemented in `src/hooks/video/useControlsVisibility.ts`.
 ### Rule summary
 
 - Controls start visible.
-- On mouse move/focus: controls become visible immediately.
-- While playing, controls auto-hide after `VIDEO_CONTROLS.CONTROLS_HIDE_DELAY` (3000 ms).
-- On mouse leave while playing: controls hide immediately.
+- On mouse move/focus over the player: controls become visible; while playing, a 3 s hide timer starts.
+- While the pointer is over the bottom control bar (including settings/subtitle popovers), controls stay visible and the hide timer is cleared.
+- After the pointer leaves the control bar or the player, controls hide once the pointer has been idle for `VIDEO_CONTROLS.CONTROLS_HIDE_DELAY` (3000 ms).
 - While paused: controls remain visible.
 
 ## Control Timing Constants

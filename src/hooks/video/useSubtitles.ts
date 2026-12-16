@@ -4,59 +4,57 @@ import { logger } from "@/lib/logger/logger";
 import {
   parseVTT,
   getCurrentSubtitle,
-  constructVideoUrl,
+  resolveMediaUrl,
 } from "@/utils/videoHelpers";
 import { SubtitleTrack } from "@/types/playback";
+import type { PlaybackClock } from "./playbackClock";
+import { usePlaybackClockSnapshot } from "./usePlaybackClock";
 
 export function useSubtitles(
   subtitleTracks: SubtitleTrack[],
   selectedTrackId: string | null,
-  currentTime: number,
+  clock: PlaybackClock,
 ) {
+  const { currentTime } = usePlaybackClockSnapshot(clock);
   const [subtitleCues, setSubtitleCues] = useState<SubtitleCue[]>([]);
   const [currentSubtitle, setCurrentSubtitle] = useState<string>("");
 
   useEffect(() => {
     if (!selectedTrackId || selectedTrackId === "off") {
-      if (subtitleCues.length > 0) {
-        setSubtitleCues([]);
-      }
-      if (currentSubtitle !== "") {
-        setCurrentSubtitle("");
-      }
+      setSubtitleCues([]);
+      setCurrentSubtitle("");
       return;
     }
 
     const track = subtitleTracks.find((t) => t.id === selectedTrackId);
     if (!track) return;
 
-    const fullUrl = constructVideoUrl(track.url);
+    const fullUrl = resolveMediaUrl(track.url);
 
+    let cancelled = false;
     fetch(fullUrl)
       .then((res) => res.text())
       .then((vttText) => {
-        const cues = parseVTT(vttText);
-        setSubtitleCues(cues);
+        if (cancelled) return;
+        setSubtitleCues(parseVTT(vttText));
       })
       .catch((err) => {
         logger.error("Failed to load subtitles:", err);
       });
 
-  }, [selectedTrackId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTrackId, subtitleTracks]);
 
   useEffect(() => {
     if (subtitleCues.length === 0) {
-      if (currentSubtitle !== "") {
-        setCurrentSubtitle("");
-      }
+      setCurrentSubtitle("");
       return;
     }
 
     const subtitle = getCurrentSubtitle(subtitleCues, currentTime);
-    if (subtitle !== currentSubtitle) {
-      setCurrentSubtitle(subtitle);
-    }
-
+    setCurrentSubtitle((prev) => (prev === subtitle ? prev : subtitle));
   }, [currentTime, subtitleCues]);
 
   return { currentSubtitle };

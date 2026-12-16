@@ -99,7 +99,7 @@ Not implemented. The browser is rate-limited only by the backend. Browser-side t
 
 ## Logging
 
-`src/lib/logger/logger.ts` gates non-error logs behind `NEXT_PUBLIC_ENABLE_LOGGING`. Errors always emit. Avoid logging full request bodies, response payloads with PII, or env values.
+`src/lib/logger/logger.ts` gates verbosity via `NEXT_PUBLIC_LOG_LEVEL` (`config.logLevel`). Avoid logging full request bodies, response payloads with PII, or env values.
 
 ## Backlog
 

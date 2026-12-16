@@ -1,29 +1,23 @@
 "use client";
 
-import { useState } from "react";
 import { DialogBannerProps } from "@/types/title";
 import DialogVideoSection from "./DialogVideoSection";
-import DialogSeasonSelector from "./DialogSeasonSelector";
-import DialogEpisodesList from "./DialogEpisodesList";
+import DialogTitleEpisodesSection from "./DialogTitleEpisodesSection";
 import DialogInfoSection from "./DialogInfoSection";
 import DialogAboutSection from "./DialogAboutSection";
 import DialogMetadataSection from "./DialogMetadataSection";
-import {
-  mockCast,
-  mockGenres,
-  mockTags,
-  mockEpisodes,
-} from "@/constants/mockData";
 import { getReleaseYear, getContentType } from "@/utils/movieHelpers";
+import { TitleDialogPlaybackProvider } from "@/contexts/TitleDialogPlaybackContext";
+import { TITLE_DIALOG_BODY_CLASS } from "./titleDialogHeroMetrics";
+import { TitleDialogBodySkeleton } from "./titleDialogSkeletonParts";
 
 const DialogBanner: React.FC<DialogBannerProps> = ({
   data,
   mediaType,
+  detailLoading = false,
   onClose,
   onExploreClick,
 }) => {
-  const [selectedSeason, setSelectedSeason] = useState(1);
-
   const handleScrollToAbout = () => {
     const aboutSection = document.getElementById("about-section");
     if (aboutSection) {
@@ -42,66 +36,66 @@ const DialogBanner: React.FC<DialogBannerProps> = ({
   const moodTags = data?.moodTags || [];
 
   return (
+    <TitleDialogPlaybackProvider movie={data ?? undefined}>
     <div className="bg-zinc-900">
-      {}
       <DialogVideoSection data={data} onClose={onClose} />
 
-      {}
-      <div className="relative -mt-px px-4 md:px-16 py-8 bg-zinc-900">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {}
-          <DialogInfoSection
-            releaseYear={releaseYear}
-            isTV={!!isTV}
-            numberOfSeasons={numberOfSeasons}
-            overview={data?.overview || ""}
-            runtime={data?.runtime}
-            contentRating={data?.contentRating}
-            movieData={data ?? undefined}
+      {detailLoading ? (
+        <TitleDialogBodySkeleton />
+      ) : (
+        <div className={TITLE_DIALOG_BODY_CLASS}>
+          <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2 lg:gap-8">
+            <DialogInfoSection
+              releaseYear={releaseYear}
+              isTV={!!isTV}
+              numberOfSeasons={numberOfSeasons}
+              overview={data?.overview || ""}
+              runtime={data?.runtime}
+              contentRating={data?.contentRating}
+              movieData={data ?? undefined}
+              detailLoading={false}
+            />
+
+            <DialogMetadataSection
+              casts={casts}
+              genres={genres}
+              moodTags={moodTags}
+              isTV={!!isTV}
+              tagline={data?.tagline}
+              onExploreClick={onExploreClick}
+              onScrollToAbout={handleScrollToAbout}
+              detailLoading={false}
+            />
+          </div>
+
+          <DialogTitleEpisodesSection
+            movie={data}
+            isSeries={!!isTV}
+            contentId={data?.id}
+            detailLoading={false}
           />
 
-          {}
-          <DialogMetadataSection
+          <DialogAboutSection
+            title={data?.title ?? ""}
             casts={casts}
             genres={genres}
+            tags={tags}
             moodTags={moodTags}
+            productionCompanies={data?.studios || []}
+            contentRating={data?.contentRating}
+            releaseDate={data?.releaseDate || data?.firstAirDate}
+            auditDate={data?.audit?.createdAt}
             isTV={!!isTV}
-            tagline={data?.tagline}
+            originCountry={data?.originCountry}
+            originalLanguage={data?.originalLanguage}
             onExploreClick={onExploreClick}
-            onScrollToAbout={handleScrollToAbout}
+            movieData={data ?? undefined}
+            detailLoading={false}
           />
         </div>
-
-        {}
-        {isTV && (
-          <DialogEpisodesList
-            episodes={mockEpisodes}
-            selectedSeason={selectedSeason}
-            numberOfSeasons={numberOfSeasons}
-            onSeasonChange={setSelectedSeason}
-            contentId={data?.id}
-          />
-        )}
-
-        {}
-        <DialogAboutSection
-          title={data?.title ?? ""}
-          casts={casts}
-          genres={genres}
-          tags={tags}
-          moodTags={moodTags}
-          productionCompanies={data?.studios || []}
-          contentRating={data?.contentRating}
-          releaseDate={data?.releaseDate || data?.firstAirDate}
-          auditDate={data?.audit?.createdAt}
-          isTV={!!isTV}
-          originCountry={data?.originCountry}
-          originalLanguage={data?.originalLanguage}
-          onExploreClick={onExploreClick}
-          movieData={data ?? undefined}
-        />
-      </div>
+      )}
     </div>
+    </TitleDialogPlaybackProvider>
   );
 };
 

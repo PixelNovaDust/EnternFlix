@@ -1,18 +1,91 @@
+"use client";
 
-export { default as DynamicNavbar } from "@/components/Navbar/Navbar";
-export { default as DynamicFooter } from "@/components/Footer/Footer";
-export { default as DynamicBanner } from "@/components/Banner/Banner";
-export { default as DynamicHome } from "@/components/Home/Home";
-export { default as DynamicMovieList } from "@/components/MovieList/MovieList";
-export { default as DynamicMovieCard } from "@/components/MovieCard/MovieCard";
-export { default as DynamicMovieListRow } from "@/components/MovieList/MovieListRow";
-export { default as DynamicIcon } from "@/components/Icon/Icon";
-export { default as DynamicCircularButton } from "@/components/UI/CircularButton";
-export { default as DynamicDialogHeader } from "@/components/UI/DialogHeader";
-export { default as DynamicDialogRenderer } from "@/components/Dialogs/DialogRenderer";
-export { default as DynamicBannerContent } from "@/components/Banner/BannerContent";
-export { default as DynamicMovieCardHoverOverlay } from "@/components/MovieCard/MovieCardHoverOverlay";
-export { default as DynamicMovieCardActionButtons } from "@/components/MovieCard/MovieCardActionButtons";
-export { default as DynamicMovieCardMetadata } from "@/components/MovieCard/MovieCardMetadata";
-export { default as DynamicScrollButton } from "@/components/MovieList/ScrollButton";
-export { default as DynamicMovieListHeader } from "@/components/MovieList/MovieListHeader";
+import dynamic from "next/dynamic";
+import BannerHeroSkeleton from "@/components/Banner/BannerHeroSkeleton";
+
+const nullFallback = () => null;
+
+export const DynamicNavbar = dynamic(
+  () => import("@/components/Navbar/Navbar"),
+  { loading: nullFallback, ssr: true },
+);
+
+export const DynamicFooter = dynamic(
+  () => import("@/components/Footer/Footer"),
+  { loading: nullFallback, ssr: true },
+);
+
+export const DynamicBanner = dynamic(
+  () => import("@/components/Banner/Banner"),
+  { loading: () => <BannerHeroSkeleton />, ssr: true },
+);
+
+export const DynamicHome = dynamic(() => import("@/components/Home/Home"), {
+  loading: nullFallback,
+  ssr: true,
+});
+
+export const DynamicMovieList = dynamic(
+  () => import("@/components/MovieList/MovieList"),
+  { loading: nullFallback, ssr: true },
+);
+
+export const DynamicMovieCard = dynamic(
+  () => import("@/components/MovieCard/MovieCard"),
+  { loading: nullFallback, ssr: true },
+);
+
+export const DynamicMovieListRow = dynamic(
+  () => import("@/components/MovieList/MovieListRow"),
+  { loading: nullFallback, ssr: true },
+);
+
+export const DynamicIcon = dynamic(() => import("@/components/Icon/Icon"), {
+  loading: nullFallback,
+  ssr: true,
+});
+
+export const DynamicCircularButton = dynamic(
+  () => import("@/components/UI/CircularButton"),
+  { loading: nullFallback, ssr: false },
+);
+
+export const DynamicDialogHeader = dynamic(
+  () => import("@/components/UI/DialogHeader"),
+  { loading: nullFallback, ssr: false },
+);
+
+export const DynamicDialogRenderer = dynamic(
+  () => import("@/components/Dialogs/DialogRenderer"),
+  { loading: nullFallback, ssr: false },
+);
+
+export const DynamicBannerContent = dynamic(
+  () => import("@/components/Banner/BannerContent"),
+  { loading: nullFallback, ssr: true },
+);
+
+export const DynamicMovieCardHoverOverlay = dynamic(
+  () => import("@/components/MovieCard/MovieCardHoverOverlay"),
+  { loading: nullFallback, ssr: false },
+);
+
+export const DynamicMovieCardActionButtons = dynamic(
+  () => import("@/components/MovieCard/MovieCardActionButtons"),
+  { loading: nullFallback, ssr: false },
+);
+
+export const DynamicMovieCardMetadata = dynamic(
+  () => import("@/components/MovieCard/MovieCardMetadata"),
+  { loading: nullFallback, ssr: false },
+);
+
+export const DynamicScrollButton = dynamic(
+  () => import("@/components/MovieList/ScrollButton"),
+  { loading: nullFallback, ssr: false },
+);
+
+export const DynamicMovieListHeader = dynamic(
+  () => import("@/components/MovieList/MovieListHeader"),
+  { loading: nullFallback, ssr: true },
+);

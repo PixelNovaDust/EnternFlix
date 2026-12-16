@@ -1,11 +1,7 @@
-import {
-  dehydrate,
-  HydrationBoundary,
-  QueryClient,
-} from "@tanstack/react-query";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import MoviesPageContent from "@/components/MoviesPage/MoviesPageContent";
 import { createPageMetadata } from "@/lib/seo/metadata";
-import { prefetchContentPage } from "@/lib/query/serverPrefetch";
+import { createBrowseServerQueryClient } from "@/lib/query/serverPrefetch";
 
 export const metadata = createPageMetadata({
   title: "Scenes",
@@ -16,8 +12,7 @@ export const metadata = createPageMetadata({
 });
 
 export default async function ScenesPage() {
-  const queryClient = new QueryClient();
-  await prefetchContentPage(queryClient, "scene");
+  const queryClient = await createBrowseServerQueryClient("scene");
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

@@ -1,6 +1,9 @@
 import { Suspense } from "react";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import PornstarsPageContent from "@/components/PornstarsPage/PornstarsPageContent";
 import { createPageMetadata } from "@/lib/seo/metadata";
+import { createPornstarsServerQueryClient } from "@/lib/query/serverPrefetch";
+import { parsePersonListSortFromParams } from "@/constants/personSearchSort";
 
 export const metadata = createPageMetadata({
   title: "Pornstars",
@@ -10,10 +13,26 @@ export const metadata = createPageMetadata({
   keywords: ["pornstars", "performers", "cast", "people", "profiles"],
 });
 
-export default function PornstarsPage() {
+type PornstarsPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function PornstarsPage({ searchParams }: PornstarsPageProps) {
+  const resolved = await searchParams;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(resolved)) {
+    if (typeof value === "string") params.set(key, value);
+    else if (Array.isArray(value) && value[0]) params.set(key, value[0]);
+  }
+  const { sort, direction } = parsePersonListSortFromParams(params);
+
+  const queryClient = await createPornstarsServerQueryClient("", sort, direction);
+
   return (
-    <Suspense>
-      <PornstarsPageContent />
-    </Suspense>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <Suspense>
+        <PornstarsPageContent />
+      </Suspense>
+    </HydrationBoundary>
   );
 }

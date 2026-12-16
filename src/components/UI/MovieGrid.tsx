@@ -16,12 +16,16 @@ import {
 import { useKeyboardHandler } from "@/hooks/ui/useKeyboardHandler";
 import { getCardPositionClass } from "@/utils/layoutHelpers";
 import {
-  DynamicMovieCardHoverOverlay as MovieCardHoverOverlay,
-  DynamicMovieCardActionButtons as MovieCardActionButtons,
-  DynamicMovieCardMetadata as MovieCardMetadata,
 } from "@/utils/dynamicImports";
-import { memo, useState } from "react";
+import MovieCardHoverOverlay from "@/components/MovieCard/MovieCardHoverOverlay";
+import MovieCardActionButtons from "@/components/MovieCard/MovieCardActionButtons";
+import MovieCardMetadata from "@/components/MovieCard/MovieCardMetadata";
+import { memo, useCallback, useState } from "react";
 import { useCardPreviewHover } from "@/hooks/ui/useCardPreviewHover";
+import { usePrefetchTitleDetail } from "@/hooks/api/usePrefetchTitleDetail";
+import VirtualizedGridShell, {
+  shouldVirtualizeGrid,
+} from "@/components/UI/VirtualizedGridShell";
 
 interface MovieCardItemProps {
   movie: Movie;
@@ -30,7 +34,7 @@ interface MovieCardItemProps {
   disableHover: boolean;
   disableAnimation: boolean;
   eagerLoadCount: number;
-  onMovieClick: (movieId: number | string) => void;
+  onMovieClick: (movie: Movie) => void;
   onCardHover?: () => void;
   handleKeyPress: (
     event: React.KeyboardEvent,
@@ -49,27 +53,40 @@ const MovieCardItem = memo(function MovieCardItem({
   onCardHover,
   handleKeyPress,
 }: MovieCardItemProps) {
-  const backdropUrl = getImageUrl(movie?.backdropPath, "w780");
+  const backdropUrl = getImageUrl(movie?.backdropPath);
   const cardTitle = movie?.title?.trim() || "Untitled";
   const positionClass = getCardPositionClass(index, columns);
   const [imageLoaded, setImageLoaded] = useState(false);
   const hasImage = Boolean(backdropUrl);
   const showLoaderBg = hasImage && !imageLoaded;
+  const prefetchTitleDetail = usePrefetchTitleDetail();
   const { previewActive, onMouseEnter, onMouseLeave } = useCardPreviewHover();
+
+  const warmTitleDialog = () => {
+    if (movie?.id) {
+      prefetchTitleDetail(String(movie.id), movie.contentType);
+    }
+  };
+
+  const handleCardMouseEnter = () => {
+    onMouseEnter();
+    warmTitleDialog();
+  };
 
   return (
     <div
-      className={`group/item relative z-0 w-full aspect-video transition-all duration-300 ease-in-out hover:z-[80] focus-within:z-[80] ${
+      className={`group/item relative z-0 w-full aspect-video transition-all duration-300 ease-in-out hover:z-card-hover focus-within:z-card-hover ${
         disableAnimation
           ? "opacity-100"
           : "opacity-0 scale-95 animate-fadeInScale"
       }`}
-      onMouseEnter={onMouseEnter}
+      onMouseEnter={handleCardMouseEnter}
       onMouseLeave={onMouseLeave}
     >
       <button
         className={`w-full h-full border-0 p-0 cursor-pointer block rounded overflow-hidden relative${showLoaderBg ? ` ${CARD_PLACEHOLDER_BG}` : ""}`}
-        onClick={() => onMovieClick(movie.id)}
+        onClick={() => onMovieClick(movie)}
+        onTouchStart={warmTitleDialog}
         onMouseEnter={onCardHover}
         aria-label={cardTitle}
         title={cardTitle}
@@ -93,7 +110,7 @@ const MovieCardItem = memo(function MovieCardItem({
           positionClass={positionClass}
           previewActive={previewActive}
           data={movie}
-          navigateToTitle={() => onMovieClick(movie.id)}
+          navigateToTitle={() => onMovieClick(movie)}
           handleKeyPress={handleKeyPress}
         >
           <div data-prevent-title-open className="pointer-events-auto self-start">
@@ -103,7 +120,7 @@ const MovieCardItem = memo(function MovieCardItem({
               contentType={movie.contentType || "MOVIE"}
               onAddClick={() => {}}
               onLikeClick={() => {}}
-              onInfoClick={() => onMovieClick(movie.id)}
+              onInfoClick={() => onMovieClick(movie)}
               handleKeyPress={handleKeyPress}
             />
           </div>
@@ -121,6 +138,21 @@ const MovieCardItem = memo(function MovieCardItem({
   );
 });
 
+const GRID_COLS_CLASS: Record<number, string> = {
+  2: "grid-cols-1 sm:grid-cols-2",
+  3: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3",
+  4: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4",
+  5: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
+  6: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-6",
+};
+
+function getMovieGridColsClass(columns: number): string {
+  return (
+    GRID_COLS_CLASS[columns] ??
+    "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+  );
+}
+
 function MovieGrid({
   movies,
   onMovieClick,
@@ -131,6 +163,8 @@ function MovieGrid({
   eagerLoadCount = 0,
   onCardHover,
   isLoading = false,
+  virtualize = false,
+  scrollElementRef,
 }: MovieGridProps) {
   const handleKeyPress = useKeyboardHandler();
 
@@ -138,15 +172,37 @@ function MovieGrid({
     return <MovieGridSkeleton columns={columns} fullWidth={fullWidth} />;
   }
 
-  const gridCols =
-    {
-      2: "grid-cols-1 sm:grid-cols-2",
-      3: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3",
-      4: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4",
-      5: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
-      6: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-6",
-    }[columns] ||
-    "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
+  const gridCols = getMovieGridColsClass(columns);
+  const rowGridClass = `grid ${gridCols} gap-x-2 gap-y-3 sm:gap-x-3 sm:gap-y-4 md:gap-y-5 lg:gap-y-5`;
+
+  const renderMovieRow = useCallback(
+    (slice: Movie[], startIndex: number) =>
+      slice.map((movie, offset) => (
+        <MovieCardItem
+          key={movie.id}
+          movie={movie}
+          index={startIndex + offset}
+          columns={columns}
+          disableHover={disableHover}
+          disableAnimation={disableAnimation}
+          eagerLoadCount={eagerLoadCount}
+          onMovieClick={onMovieClick}
+          onCardHover={onCardHover}
+          handleKeyPress={handleKeyPress}
+        />
+      )),
+    [
+      columns,
+      disableHover,
+      disableAnimation,
+      eagerLoadCount,
+      onMovieClick,
+      onCardHover,
+      handleKeyPress,
+    ],
+  );
+
+  const useVirtual = virtualize && shouldVirtualizeGrid(movies.length);
 
   return (
     <div
@@ -154,24 +210,33 @@ function MovieGrid({
         fullWidth ? "px-0" : "px-4 sm:px-8 md:px-12 lg:px-16"
       }`}
     >
-      <div
-        className={`grid ${gridCols} gap-x-2 gap-y-3 sm:gap-x-3 sm:gap-y-4 md:gap-y-5 lg:gap-y-5`}
-      >
-        {movies.map((movie, index) => (
-          <MovieCardItem
-            key={movie.id}
-            movie={movie}
-            index={index}
-            columns={columns}
-            disableHover={disableHover}
-            disableAnimation={disableAnimation}
-            eagerLoadCount={eagerLoadCount}
-            onMovieClick={onMovieClick}
-            onCardHover={onCardHover}
-            handleKeyPress={handleKeyPress}
-          />
-        ))}
-      </div>
+      {useVirtual ? (
+        <VirtualizedGridShell
+          items={movies}
+          columnPreset={columns}
+          aspectRatio={16 / 9}
+          gridClassName={rowGridClass}
+          scrollElementRef={scrollElementRef}
+          renderRow={renderMovieRow}
+        />
+      ) : (
+        <div data-movie-grid className={rowGridClass}>
+          {movies.map((movie, index) => (
+            <MovieCardItem
+              key={movie.id}
+              movie={movie}
+              index={index}
+              columns={columns}
+              disableHover={disableHover}
+              disableAnimation={disableAnimation}
+              eagerLoadCount={eagerLoadCount}
+              onMovieClick={onMovieClick}
+              onCardHover={onCardHover}
+              handleKeyPress={handleKeyPress}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

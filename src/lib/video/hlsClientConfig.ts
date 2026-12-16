@@ -1,5 +1,6 @@
 import type { HlsConfig } from "hls.js";
 import { HLS_CONFIG, PREVIEW_HLS_CONFIG } from "@/constants/video";
+import { readStoredBandwidthEstimate } from "@/lib/video/abrSession";
 import {
   maybeProxyCdnMediaUrl,
   shouldProxyCdnHlsInBrowser,
@@ -24,6 +25,7 @@ export function createPreviewHlsConfig(): Partial<HlsConfig> {
 }
 
 export function createWatchHlsConfig(): Partial<HlsConfig> {
+  const storedBps = readStoredBandwidthEstimate();
   return withCdnProxyFetchSetup({
     enableWorker: HLS_CONFIG.ENABLE_WORKER,
     lowLatencyMode: HLS_CONFIG.LOW_LATENCY_MODE,
@@ -33,5 +35,15 @@ export function createWatchHlsConfig(): Partial<HlsConfig> {
     maxBufferHole: HLS_CONFIG.MAX_BUFFER_HOLE,
     capLevelToPlayerSize: true,
     startFragPrefetch: true,
+    startLevel: HLS_CONFIG.START_LEVEL,
+    testBandwidth: HLS_CONFIG.TEST_BANDWIDTH,
+    abrEwmaDefaultEstimate:
+      storedBps ?? HLS_CONFIG.ABR_EWMA_DEFAULT_ESTIMATE,
+    maxLoadingDelay: HLS_CONFIG.MAX_LOADING_DELAY,
+    maxStarvationDelay: HLS_CONFIG.MAX_STARVATION_DELAY,
+    abrBandWidthFactor: HLS_CONFIG.ABR_BANDWIDTH_FACTOR,
+    abrBandWidthUpFactor: storedBps
+      ? 0.78
+      : HLS_CONFIG.ABR_BANDWIDTH_UP_FACTOR,
   });
 }

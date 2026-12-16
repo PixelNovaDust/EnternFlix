@@ -24,8 +24,13 @@ Never put secrets behind `NEXT_PUBLIC_`.
 | `NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL` | **Yes**  | URL     | —                               | `next/image` remote patterns, `RemoteImage`               |
 | `NEXT_PUBLIC_SITE_URL`              | No       | URL     | `https://enternflix.vercel.app` | `siteConfig.url`, metadata canonical, sitemap, robots     |
 | `NEXT_PUBLIC_HTTP_TIMEOUT_MS`       | No       | int ms  | `10000`                         | `customAxios.timeout`                                     |
-| `NEXT_PUBLIC_ENABLE_LOGGING`        | No       | boolean | `!isProd`                       | `logger.ts` emit guard (errors always emit)               |
+| `NEXT_PUBLIC_LOG_LEVEL`             | No       | enum    | `debug` (dev) / `error` (prod)  | `config.logLevel` → `logger.ts`                           |
+| `NEXT_PUBLIC_APP_VERSION`           | No       | string  | `""`                            | Footer version label (`config.app.version`)               |
+| `NEXT_PUBLIC_REFINE_HLS_LADDER`     | No       | boolean | `true`                          | Client HLS ladder refine (`usePlayback.ts`; set `false` to skip) |
+| `NEXT_PUBLIC_PROXY_CDN_MEDIA`       | No       | boolean | `false`                         | Route media via `/cdn` rewrite (`videoHelpers.ts`)        |
 | `NEXT_PUBLIC_IMAGE_HOSTS`           | No       | csv     | `[]`                            | `next.config.js` adds extra `next/image` remote patterns  |
+| `NEXT_PUBLIC_IMAGE_REMOTE_HOST_WILDCARD` | No  | string  | —                               | e.g. `**.emm4bi8s.dev` for `images.remotePatterns`      |
+| `NEXT_PUBLIC_CSP_EXTRA_ORIGINS`     | No       | csv     | `[]`                            | Extra CSP `connect-src` / `img-src` / `media-src` origins |
 | `NEXT_TELEMETRY_DISABLED`           | No       | `0/1`   | unset                           | Disables Next telemetry (Dockerfile sets `1`)             |
 | `ANALYZE`                           | No       | boolean | unset                           | `npm run analyze` enables `@next/bundle-analyzer`         |
 
@@ -37,21 +42,21 @@ Never put secrets behind `NEXT_PUBLIC_`.
 | ----------------------- | ----------------------------------------------------------------------------- |
 | `requireValue(name, v)` | Throws on the server when `v` is empty; logs a warning in the browser.        |
 | `withDefault(v, fb)`    | Returns `fb` if `v` is empty.                                                 |
-| `parseBool(v, fb)`      | Treats `"true"` / `"1"` as true, anything else as false; falls back if empty. |
 | `parseInteger(v, fb)`   | Parses positive integer; returns fallback for invalid values.                 |
 | `parseList(v)`          | Splits on `,`, trims, drops empties.                                          |
 
-The exported `config` object groups env values into namespaces (`config.customApi.baseUrl`, `config.http.timeoutMs`, `config.app.siteUrl`, `config.appEnv`).
+The exported `config` object groups env values into namespaces (`config.customApi`, `config.http`, `config.app`, `config.images`). Site URL for SEO lives in `src/config/site.ts` (`NEXT_PUBLIC_SITE_URL`). `images.qualities` for `next/image` are derived from `REQUIRED_IMAGE_QUALITIES` in `next.config.env.js` (must cover every `IMAGE_QUALITY` constant).
 
 ## Image Hosts
 
-`next.config.js` builds the `images.remotePatterns` array from:
+`next.config.js` builds the `images.remotePatterns` array from env (via `loadEnvConfig` + `next.config.env.js`):
 
 1. `NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL` (host + protocol)
 2. `NEXT_PUBLIC_CUSTOM_API_URL` (so backend-served thumbnails work)
-3. Each entry in `NEXT_PUBLIC_IMAGE_HOSTS` (bare hostname → `https`, full URL → its protocol)
+3. Each entry in `NEXT_PUBLIC_IMAGE_HOSTS` (bare hostname → `https`/`http`, full URL → its protocol)
+4. Optional `NEXT_PUBLIC_IMAGE_REMOTE_HOST_WILDCARD` (e.g. `**.emm4bi8s.dev`)
 
-Adding a new image source means adding it to `NEXT_PUBLIC_IMAGE_HOSTS` and rebuilding (image config is read at build time, not runtime).
+`NEXT_PUBLIC_CSP_EXTRA_ORIGINS` adds the same hosts to the Content-Security-Policy header. Restart the dev server (or rebuild Docker) after changing these values.
 
 ## CSP
 

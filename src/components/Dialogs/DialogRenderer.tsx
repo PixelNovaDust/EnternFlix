@@ -1,12 +1,11 @@
 "use client";
 
 import { Suspense, lazy } from "react";
-import { DialogState } from "@/hooks/ui/useDialogManager";
 import { DialogRendererProps } from "@/types/components";
-import ExploreDialog from "./ExploreDialog";
-import CastDialog from "./CastDialog";
-import InfoDialog from "./InfoDialog";
+import { shouldMountDialogStackEntry } from "@/utils/dialogStackMount";
 
+const ExploreDialog = lazy(() => import("./ExploreDialog"));
+const CastDialog = lazy(() => import("./CastDialog"));
 const TitleDialog = lazy(() => import("@/components/TitlePage/TitleDialog"));
 
 export default function DialogRenderer({
@@ -18,9 +17,15 @@ export default function DialogRenderer({
   onInfoDialogOpen,
   onOpenCastDialog,
 }: DialogRendererProps) {
+  const topIndex = dialogStack.length - 1;
+
   return (
     <>
       {dialogStack.map((dialog, index) => {
+        if (!shouldMountDialogStackEntry(dialog, index, topIndex)) {
+          return null;
+        }
+
         const {
           type,
           isOpen,
@@ -36,44 +41,46 @@ export default function DialogRenderer({
           isPaginationEnabled,
         } = dialog;
 
-        const isTopDialog = index === dialogStack.length - 1;
+        const isTopDialog = index === topIndex;
         const key = `${type}-${index}`;
 
         switch (type) {
           case "explore":
             return (
-              <ExploreDialog
-                key={key}
-                isOpen={isOpen}
-                title={title}
-                movies={movies}
-                onClose={isTopDialog ? onClose : () => {}}
-                onMovieClick={onMovieClick}
-                zIndex={(zIndex || 9999) + index}
-                discoverType={discoverType}
-                discoverContent={discoverContent}
-                isPaginationEnabled={isPaginationEnabled}
-              />
+              <Suspense key={key} fallback={null}>
+                <ExploreDialog
+                  isOpen={isOpen}
+                  title={title}
+                  movies={movies}
+                  onClose={isTopDialog ? onClose : () => {}}
+                  onMovieClick={onMovieClick}
+                  zIndex={(zIndex || 9999) + index}
+                  discoverType={discoverType}
+                  discoverContent={discoverContent}
+                  isPaginationEnabled={isPaginationEnabled}
+                />
+              </Suspense>
             );
 
           case "cast":
             return (
-              <CastDialog
-                key={key}
-                isOpen={isOpen}
-                castId={castId || ""}
-                castName={castName || title}
-                onClose={
-                  isTopDialog
-                    ? hasBackNavigation
-                      ? onBack
-                      : onClose
-                    : () => {}
-                }
-                onBack={isTopDialog && hasBackNavigation ? onBack : undefined}
-                backdropUrl={backdropUrl}
-                zIndex={(zIndex || 10000) + index}
-              />
+              <Suspense key={key} fallback={null}>
+                <CastDialog
+                  isOpen={isOpen}
+                  castId={castId || ""}
+                  castName={castName || title}
+                  onClose={
+                    isTopDialog
+                      ? hasBackNavigation
+                        ? onBack
+                        : onClose
+                      : () => {}
+                  }
+                  onBack={isTopDialog && hasBackNavigation ? onBack : undefined}
+                  backdropUrl={backdropUrl}
+                  zIndex={(zIndex || 10000) + index}
+                />
+              </Suspense>
             );
 
           case "info":

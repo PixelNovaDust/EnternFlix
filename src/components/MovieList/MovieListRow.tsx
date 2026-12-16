@@ -4,12 +4,17 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Movie } from "@/types/movie";
 import { DynamicMovieCard as MovieCard } from "@/utils/dynamicImports";
 import { MovieListRowProps } from "@/types/components";
-
-function MovieListRow({ movies, scrollRef, onMovieClick }: MovieListRowProps) {
+import { useMovieListRowHoverLayout } from "@/hooks/ui/useMovieListRowHoverLayout";
+function MovieListRow({
+  movies,
+  scrollRef,
+  onMovieClick,
+  onRowCardHoverChange,
+}: MovieListRowProps) {
   const [suppressHover, setSuppressHover] = useState(false);
   const hoverResumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleScroll = useCallback(() => {
+  const handleScrollActivity = useCallback(() => {
     setSuppressHover(true);
     if (hoverResumeTimer.current) {
       clearTimeout(hoverResumeTimer.current);
@@ -21,34 +26,39 @@ function MovieListRow({ movies, scrollRef, onMovieClick }: MovieListRowProps) {
     }, 150);
   }, []);
 
-  useEffect(() => {
-    const node = scrollRef.current;
-    if (!node) return;
+  const { onCardHoverEnter, onCardHoverLeave, viewportPositionForIndex } =
+    useMovieListRowHoverLayout(
+      scrollRef,
+      handleScrollActivity,
+      onRowCardHoverChange,
+    );
 
-    node.addEventListener("scroll", handleScroll, { passive: true });
-    return () => {
-      node.removeEventListener("scroll", handleScroll);
+  useEffect(
+    () => () => {
       if (hoverResumeTimer.current) {
         clearTimeout(hoverResumeTimer.current);
       }
-    };
-  }, [scrollRef, handleScroll]);
+    },
+    [],
+  );
 
   return (
-    <div className="relative -mb-36">
+    <div className="relative -mb-36 min-w-0 w-full max-w-full">
       <div
         id="movie-list"
         ref={scrollRef}
-        className="flex gap-2 overflow-x-auto overflow-y-visible w-full h-full no-scrollbar scroll-smooth pb-36"
+        className="flex flex-nowrap gap-2 overflow-x-auto overflow-y-visible w-full max-w-full min-w-0 h-full no-scrollbar scroll-smooth pb-36 px-3 sm:px-4 md:px-12 overscroll-x-contain"
+        role="list"
+        aria-label="Titles in this row"
       >
         {movies.map((movie: Movie, index: number) => (
           <div
             key={movie.id}
             className={`flex-none w-[200px] sm:w-[240px] md:w-[280px] lg:w-[320px] relative z-0 ${
-              suppressHover ? "" : "group/item hover:z-50"
-            } ${index === 0 ? "ml-3 sm:ml-4 md:ml-12" : ""} ${
-              index === movies.length - 1 ? "mr-3 sm:mr-4 md:mr-12" : ""
+              suppressHover ? "" : "group/item hover:z-card-hover"
             }`}
+            onMouseEnter={() => onCardHoverEnter(index)}
+            onMouseLeave={onCardHoverLeave}
           >
             <MovieCard
               data={movie}
@@ -56,6 +66,7 @@ function MovieListRow({ movies, scrollRef, onMovieClick }: MovieListRowProps) {
               isLast={index === movies.length - 1}
               onMovieClick={onMovieClick}
               index={index}
+              viewportPosition={viewportPositionForIndex(index)}
             />
           </div>
         ))}

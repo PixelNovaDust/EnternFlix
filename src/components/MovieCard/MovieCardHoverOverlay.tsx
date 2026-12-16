@@ -4,15 +4,43 @@ import RemoteImage, { CARD_PLACEHOLDER_BG } from "@/components/UI/RemoteImage";
 import PreviewVideo from "@/components/UI/PreviewVideo";
 import PreviewPlaybackControls from "@/components/UI/PreviewPlaybackControls";
 import PreviewControlsHitArea from "@/components/UI/PreviewControlsHitArea";
-import { useCallback, useMemo, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { MovieCardHoverOverlayProps } from "@/types/components";
 import { usePreviewHlsPlaybackWithRef } from "@/hooks/video/usePreviewHlsPlayback";
 import { usePreviewVideoUrl } from "@/hooks/video/usePreviewVideoUrl";
+import { usePlayback } from "@/hooks/api/usePlayback";
+import { sbpTypeToPlaybackScope } from "@/constants/contentTypes";
+import { IMAGE_QUALITY } from "@/constants/images";
+import { useClaimPreviewSession } from "@/hooks/video/usePreviewSession";
+import type { MovieCardHoverAnchor } from "@/utils/layoutHelpers";
+
+function hoverTransformOrigin(anchor: MovieCardHoverAnchor): string {
+  if (anchor === "left") return "left top";
+  if (anchor === "right") return "right top";
+  return "center top";
+}
+
+function hoverMotionClasses(anchor: MovieCardHoverAnchor): string {
+  if (anchor === "right") {
+    return [
+      "md:translate-x-5 md:translate-y-0",
+      "md:group-hover/item:translate-x-[var(--hover-nudge-x)] md:group-hover/item:translate-y-[5vh]",
+    ].join(" ");
+  }
+  if (anchor === "left") {
+    return [
+      "md:-translate-x-5 md:translate-y-0",
+      "md:group-hover/item:translate-x-[var(--hover-nudge-x)] md:group-hover/item:translate-y-[5vh]",
+    ].join(" ");
+  }
+  return "md:translate-y-0 md:group-hover/item:translate-y-[5vh]";
+}
 
 export default function MovieCardHoverOverlay({
   backdropUrl,
   positionClass,
-  viewportPosition = "center",
+  hoverAnchor = "center",
+  hoverNudgeX = 0,
   previewActive = false,
   data,
   navigateToTitle,
@@ -35,7 +63,24 @@ export default function MovieCardHoverOverlay({
   } = usePreviewHlsPlaybackWithRef();
 
   const previewEnabled = previewActive && Boolean(data?.id);
-  const videoUrl = usePreviewVideoUrl(data, previewEnabled);
+  const contentId = data?.id != null ? String(data.id) : "";
+  const { data: hoverPlayback } = usePlayback(
+    sbpTypeToPlaybackScope(data?.contentType),
+    contentId,
+    previewEnabled,
+    null,
+    null,
+    { refineLadder: false },
+  );
+  const videoUrl = usePreviewVideoUrl(
+    data,
+    previewEnabled,
+    hoverPlayback?.preview?.path,
+  );
+  const previewClaimed = useClaimPreviewSession(
+    "card",
+    previewEnabled && Boolean(videoUrl),
+  );
 
   useEffect(() => {
     if (previewEnabled && videoUrl) {
@@ -63,36 +108,28 @@ export default function MovieCardHoverOverlay({
     [navigateToTitle],
   );
 
-  const transforms = useMemo(() => {
-    switch (viewportPosition) {
-      case "left":
-        return {
-          initial: "md:scale-0 md:translate-x-[-20px] md:translate-y-0",
-          hover:
-            "md:group-hover/item:scale-110 md:group-hover/item:translate-x-0 md:group-hover/item:translate-y-[5vh]",
-        };
-      case "right":
-        return {
-          initial: "md:scale-0 md:translate-x-[20px] md:translate-y-0",
-          hover:
-            "md:group-hover/item:scale-110 md:group-hover/item:translate-x-0 md:group-hover/item:translate-y-[5vh]",
-        };
-      default:
-        return {
-          initial: "md:scale-0 md:translate-y-0",
-          hover:
-            "md:group-hover/item:scale-110 md:group-hover/item:translate-y-[5vh]",
-        };
-    }
-  }, [viewportPosition]);
+  const origin = useMemo(
+    () => hoverTransformOrigin(hoverAnchor),
+    [hoverAnchor],
+  );
+
+  const motionClasses = useMemo(
+    () => hoverMotionClasses(hoverAnchor),
+    [hoverAnchor],
+  );
 
   return (
     <div
-      className={`hidden md:block opacity-0 md:opacity-0 absolute top-0 transition-all duration-300 z-10
-        md:invisible md:group-hover/item:visible md:group-hover/item:opacity-100
-        ${transforms.initial} ${transforms.hover}
+      className={`hidden md:block opacity-0 md:opacity-0 absolute top-0 transition-[transform,opacity,visibility] duration-300 ease-in-out z-10
+        md:invisible md:scale-0 md:group-hover/item:visible md:group-hover/item:opacity-100
+        md:group-hover/item:scale-110
+        ${motionClasses}
         w-[320px] md:w-[380px] lg:w-[420px] aspect-video
         ${positionClass}`}
+      style={{
+        transformOrigin: origin,
+        ["--hover-nudge-x" as string]: `${hoverNudgeX}px`,
+      }}
     >
       <div
         className="relative w-full h-full rounded-md overflow-hidden cursor-pointer"
@@ -110,10 +147,11 @@ export default function MovieCardHoverOverlay({
           sizes="(max-width: 768px) 320px, (max-width: 1024px) 380px, 420px"
           src={backdropUrl || null}
           alt={data?.title || "Movie backdrop"}
+          quality={IMAGE_QUALITY.POSTER_CARD}
           fallbackClassName={CARD_PLACEHOLDER_BG}
         />
 
-        {previewEnabled && videoUrl ? (
+        {previewClaimed && previewEnabled && videoUrl ? (
           <PreviewVideo
             ref={videoRef}
             src={videoUrl}

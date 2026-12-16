@@ -29,33 +29,37 @@ export default function BaseDialog({
     setIsEntering(false);
     setIsClosing(true);
     document.body.style.overflow = "unset";
-    resumeBanner();
 
     onClose();
     setTimeout(() => {
       setShouldRender(false);
     }, 500);
-  }, [resumeBanner, onClose]);
+  }, [onClose]);
 
   const handleBack = useCallback(() => {
     if (!onBack) return;
     setIsEntering(false);
     setIsClosing(true);
     document.body.style.overflow = "unset";
-    resumeBanner();
     onBack();
     setTimeout(() => {
       setShouldRender(false);
     }, 500);
-  }, [onBack, resumeBanner]);
+  }, [onBack]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    pauseBanner();
+    return () => {
+      resumeBanner();
+    };
+  }, [isOpen, pauseBanner, resumeBanner]);
 
   useEffect(() => {
     if (isOpen) {
-
       setShouldRender(true);
       setIsClosing(false);
       document.body.style.overflow = "hidden";
-      pauseBanner();
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           setIsEntering(true);
@@ -65,19 +69,11 @@ export default function BaseDialog({
       setIsEntering(false);
       setIsClosing(true);
       document.body.style.overflow = "unset";
-      resumeBanner();
       setTimeout(() => {
         setShouldRender(false);
       }, 500);
     }
-
-    return () => {
-      if (isOpen) {
-        document.body.style.overflow = "unset";
-        resumeBanner();
-      }
-    };
-  }, [isOpen, pauseBanner, resumeBanner, shouldRender]);
+  }, [isOpen, shouldRender]);
 
   useEffect(() => {
     const handleEscapeKey = (event: KeyboardEvent) => {

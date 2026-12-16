@@ -141,9 +141,20 @@ Services may be called from server components directly. They never own caching; 
 | `useInfiniteDiscover(type, content, en, sort)` | `["discoverInfinite",type,content,sort]` | `fetchDiscover(...)` (infinite, cursor)     | `enabled`                |
 | `useTitle(id, enabled?)`                       | `["title",id]`                           | `fetchContentById(id)` via `fetchTitleData` | `!!id && enabled`        |
 | `usePerson(id, enabled?)`                      | `["person",id]`                          | `fetchPersonById(id)`                       | `!!id && enabled`        |
-| `usePlayback(contentType, contentId, en?)`     | `["playback",contentType,contentId]`     | `fetchPlayback(contentType, contentId)`     | `!!contentId && enabled` |
+| `usePlayback(...)`     | `["playback", …, "manifest"]` (+ optional `"refined"`) | `fetchPlayback` → optional refine | Watch: manifest first, background refine unless skipped |
 
-Single-resource hooks (`useTitle`, `usePerson`, `usePlayback`) override defaults to `staleTime` 5m / `gcTime` 10m and `retry: 2`.
+Single-resource hooks (`useTitle`, `usePerson`) override defaults to `staleTime` 5m / `gcTime` 10m and `retry: 2`. `usePlayback` uses `retry: 1`; refine failures are non-fatal (manifest fallback).
+
+### Playback ladder trust (HLS)
+
+To avoid a second same-origin round trip (`POST /api/media/refine-playback`), the backend should probe variant playlists when building the manifest and set:
+
+| Field | Location | Effect |
+| ----- | -------- | ------ |
+| `ladderValidated` | `streaming` or top-level | Client skips CDN probes; uses API `masterPlaylist` + `video.qualities` as-is |
+| `manifestRevision` | `streaming` or top-level | Appended as `rev=` on `/api/media/hls-master` when a filtered master is required |
+
+Until `ladderValidated` is true, the Next app refines in the background (8s timeout) while playback starts on the API master URL.
 
 ## Retry Policy
 

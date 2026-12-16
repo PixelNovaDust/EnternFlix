@@ -15,8 +15,9 @@ const bundle = [
   'site:"https://bi8s-placeholder-site.local"',
   'hosts:"bi8s-placeholder-images.local"',
   'version:"__NEXT_PUBLIC_APP_VERSION__"',
-  'appEnv:"__NEXT_PUBLIC_APP_ENV__"',
   'timeout:"__NEXT_PUBLIC_HTTP_TIMEOUT_MS__"',
+  'refine:"__NEXT_PUBLIC_REFINE_HLS_LADDER__"',
+  'proxy:"__NEXT_PUBLIC_PROXY_CDN_MEDIA__"',
 ].join("\n");
 
 describe("applyRuntimeEnv", () => {
@@ -27,8 +28,9 @@ describe("applyRuntimeEnv", () => {
     expect(out).toContain('site:"https://app.example.com"');
     expect(out).toContain('hosts:"cdn.example.com,http://media.local:9000"');
     expect(out).toContain('version:"v1.0.0-65ad8e6fa"');
-    expect(out).toContain('appEnv:""');
     expect(out).toContain('timeout:"10000"');
+    expect(out).toContain('refine:"true"');
+    expect(out).toContain('proxy:"false"');
     expect(out).not.toMatch(/placeholder|__NEXT_PUBLIC_/);
   });
 
@@ -62,7 +64,24 @@ describe("applyRuntimeEnv", () => {
       },
     ]);
     expect(out.csp).toBe(
-      "connect-src 'self' http://localhost:8080 https://cdn.example.com https://cdn.example.com http://media.local:9000",
+      "connect-src 'self' http://localhost:8080 https://cdn.example.com https://cdn.example.com http://cdn.example.com http://media.local:9000",
+    );
+  });
+
+  it("does not inject comma-separated hostnames into CSP (invalid directive names)", () => {
+    const csp =
+      "default-src 'self'; connect-src 'self' https://bi8s-placeholder-api.local https://bi8s-placeholder-cdn.local https://bi8s-placeholder-images.local http://bi8s-placeholder-images.local";
+    const productionEnv = {
+      ...env,
+      NEXT_PUBLIC_CUSTOM_API_URL: "https://api.emm4bi8s.dev/api/v1/public",
+      NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL: "https://cdn-dev.emm4bi8s.dev/",
+      NEXT_PUBLIC_IMAGE_HOSTS: "cdn-dev.emm4bi8s.dev,api.emm4bi8s.dev",
+    };
+    const out = applyRuntimeEnv(csp, productionEnv);
+    expect(out).toContain("https://api.emm4bi8s.dev");
+    expect(out).toContain("https://cdn-dev.emm4bi8s.dev");
+    expect(out).not.toMatch(
+      /; cdn-dev\.emm4bi8s\.dev|cdn-dev\.emm4bi8s\.dev,api/,
     );
   });
 

@@ -14,7 +14,11 @@ vi.mock("@/lib/env/env", () => ({
   },
 }));
 
-import { getImageUrl, getReleaseYear } from "./movieHelpers";
+import {
+  formatReleaseMonthYear,
+  getImageUrl,
+  getReleaseYear,
+} from "./movieHelpers";
 
 describe("getImageUrl", () => {
   beforeEach(() => {
@@ -32,12 +36,6 @@ describe("getImageUrl", () => {
     expect(getImageUrl("/abc.jpg")).toBe("https://cdn.example.test/abc.jpg");
   });
 
-  it("ignores the size argument (CDN serves a single size)", () => {
-    expect(getImageUrl("/abc.jpg", "original")).toBe(
-      "https://cdn.example.test/abc.jpg",
-    );
-  });
-
   it("uses the custom image base URL for non-/ paths and ensures a single slash join", () => {
     expect(getImageUrl("posters/x.jpg")).toBe(
       "https://cdn.example.test/posters/x.jpg",
@@ -48,6 +46,19 @@ describe("getImageUrl", () => {
     expect(getImageUrl("https://images.example.test/person.jpg")).toBe(
       "https://images.example.test/person.jpg",
     );
+  });
+});
+
+describe("formatReleaseMonthYear", () => {
+  it("formats ISO dates as short month and year", () => {
+    expect(
+      formatReleaseMonthYear({
+        id: "1",
+        title: "t",
+        backdropPath: null,
+        releaseDate: "2026-12-14",
+      }),
+    ).toBe("Dec 2026");
   });
 });
 

@@ -1,31 +1,35 @@
 import { useCallback } from "react";
 
+export const MOVIE_ROW_SCROLL_CARD_STEP = 2;
+
 export const useMovieScroll = (
   scrollRef: React.RefObject<HTMLDivElement | null>,
   checkScrollButtons: () => void,
 ) => {
   const scroll = useCallback(
     (direction: "left" | "right") => {
-      if (scrollRef.current) {
-        const { current } = scrollRef;
+      const current = scrollRef.current;
+      if (!current) return;
 
-        let cardWidth = 160;
-        if (window.innerWidth >= 1024) {
-          cardWidth = 240;
-        } else if (window.innerWidth >= 768) {
-          cardWidth = 200;
-        }
+      const firstSlot = current.children.item(0);
+      const secondSlot = current.children.item(1);
+      let scrollAmount = current.clientWidth * 0.85;
 
-        const gapWidth = 8;
-        const scrollAmount = (cardWidth + gapWidth) * 3;
-
-        current.scrollBy({
-          left: direction === "left" ? -scrollAmount : scrollAmount,
-          behavior: "smooth",
-        });
-
-        setTimeout(checkScrollButtons, 400);
+      if (firstSlot instanceof HTMLElement) {
+        const cardWidth = firstSlot.offsetWidth;
+        const gapWidth =
+          secondSlot instanceof HTMLElement
+            ? Math.max(0, secondSlot.offsetLeft - firstSlot.offsetLeft - cardWidth)
+            : 8;
+        scrollAmount = (cardWidth + gapWidth) * MOVIE_ROW_SCROLL_CARD_STEP;
       }
+
+      current.scrollBy({
+        left: direction === "left" ? -scrollAmount : scrollAmount,
+        behavior: "smooth",
+      });
+
+      setTimeout(checkScrollButtons, 400);
     },
     [scrollRef, checkScrollButtons],
   );

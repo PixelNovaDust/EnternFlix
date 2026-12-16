@@ -9,7 +9,7 @@ describe("shouldPrefetchHref", () => {
     expect(shouldPrefetchHref("/movies/genre/action")).toBe(false);
   });
 
-  it("allows prefetch for the main browse hub", () => {
-    expect(shouldPrefetchHref("/browse")).toBe(true);
+  it("disables prefetch on the main browse hub", () => {
+    expect(shouldPrefetchHref("/browse")).toBe(false);
   });
 });

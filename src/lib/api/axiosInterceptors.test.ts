@@ -44,10 +44,14 @@ import {
   configureResponseInterceptor,
 } from "./axiosInterceptors";
 
-function makeError(status?: number, url = "/x"): AxiosError {
+function makeError(
+  status?: number,
+  url = "/x",
+  config: Record<string, unknown> = {},
+): AxiosError {
   const err = new Error("boom") as AxiosError;
   err.isAxiosError = true;
-  err.config = { url } as AxiosError["config"];
+  err.config = { url, ...config } as AxiosError["config"];
   if (status !== undefined) {
     err.response = {
       status,
@@ -85,6 +89,26 @@ describe("axios interceptors", () => {
       await expect(rejected(makeError(503, "/boom"))).rejects.toBeDefined();
       expect(loggerMock.error).toHaveBeenCalledWith(
         "[API] Something went wrong on our side. Please try again later.",
+      );
+    });
+
+    it("debug-logs suppressed 5xx errors for optional requests", async () => {
+      const instance = axios.create();
+      configureResponseInterceptor(instance, "API");
+      const rejected = responseHandlers(instance)[0].rejected;
+
+      await expect(
+        rejected(
+          makeError(503, "/social-platforms/x", {
+            _suppressServerErrorLog: true,
+          }),
+        ),
+      ).rejects.toBeDefined();
+      expect(loggerMock.error).not.toHaveBeenCalled();
+      expect(loggerMock.debug).toHaveBeenCalledWith(
+        "[API] optional request failed",
+        503,
+        "/social-platforms/x",
       );
     });
 

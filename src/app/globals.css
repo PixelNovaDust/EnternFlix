@@ -119,6 +119,36 @@
     animation-delay: var(--card-delay, 0ms);
   }
 
+  @keyframes watchSettingsForward {
+    from {
+      opacity: 0;
+      transform: translateX(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes watchSettingsBack {
+    from {
+      opacity: 0;
+      transform: translateX(-10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .animate-watchSettingsForward {
+    animation: watchSettingsForward 0.16s ease-out;
+  }
+
+  .animate-watchSettingsBack {
+    animation: watchSettingsBack 0.16s ease-out;
+  }
+
   @keyframes scaleIn {
     from {
       transform: scale(0.95);
@@ -157,6 +187,18 @@
   /* Dynamic z-index via CSS variable */
   .z-dynamic {
     z-index: var(--z-idx);
+  }
+
+  .z-row-scroll-fade {
+    z-index: 58;
+  }
+
+  .z-card-hover {
+    z-index: 80;
+  }
+
+  .z-row-scroll-controls {
+    z-index: 90;
   }
 
   /* Forces the video player container to render in landscape mode on screens < 1024px when held in portrait orientation. */

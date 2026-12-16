@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { PlaybackData } from "@/types/playback";
-import { resolvePlaybackQualityBadge } from "./playbackQuality";
+import {
+  resolvePlaybackQualityBadge,
+  resolvePlaybackQualityIconTier,
+} from "./playbackQuality";
 
 function playbackWithHeights(
   resolutions: string[],
@@ -46,5 +49,27 @@ describe("resolvePlaybackQualityBadge", () => {
 
   it("returns null when no resolution data exists", () => {
     expect(resolvePlaybackQualityBadge(null)).toBeNull();
+  });
+});
+
+describe("resolvePlaybackQualityIconTier", () => {
+  it("maps max height to icon tier", () => {
+    expect(
+      resolvePlaybackQualityIconTier(
+        playbackWithHeights(["1280x720", "1920x1080"]),
+      ),
+    ).toBe("1080");
+    expect(resolvePlaybackQualityIconTier(playbackWithHeights(["2560x1440"]))).toBe(
+      "1440",
+    );
+    expect(resolvePlaybackQualityIconTier(playbackWithHeights(["3840x2160"]))).toBe(
+      "2160",
+    );
+    expect(resolvePlaybackQualityIconTier(playbackWithHeights(["854x480"]))).toBe(
+      "480",
+    );
+    expect(resolvePlaybackQualityIconTier(playbackWithHeights(["1280x720"]))).toBe(
+      "720",
+    );
   });
 });

@@ -15,11 +15,18 @@ export function useHLSPlayer() {
     setIsLoading(false);
   }, []);
 
+  const resetPlayerState = useCallback(() => {
+    setIsLoading(true);
+    setError(null);
+    setShowVideo(false);
+  }, []);
+
   return {
     isLoading,
     error,
     showVideo,
     handleManifestParsed,
     handleError,
+    resetPlayerState,
   };
 }

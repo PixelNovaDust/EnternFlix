@@ -39,6 +39,8 @@ export interface Creator {
 export interface DialogBannerProps {
   data: import("./movie").Movie | null;
   mediaType: "movie" | "tv";
+  /** Full title API still in flight (list/card seed is shown). */
+  detailLoading?: boolean;
   onClose: () => void;
   onExploreClick?: (
     query: string,
@@ -46,6 +48,8 @@ export interface DialogBannerProps {
     isCast?: boolean,
     taxonomyType?: "genres" | "tags" | "categories" | "specialties",
   ) => void;
+  /** Swap to another title in-place (stack stays one info layer). */
+  onTitleSelect?: (titleId: string) => void;
 }
 
 export interface DialogSeasonSelectorProps {
@@ -69,6 +73,7 @@ export interface DialogEpisode {
   title: string;
   duration: string;
   description: string;
+  stillPath?: string | null;
 }
 
 export interface DialogAboutSectionProps {
@@ -91,6 +96,7 @@ export interface DialogAboutSectionProps {
     taxonomyType?: "genres" | "tags" | "categories" | "specialties",
   ) => void;
   movieData?: import("./movie").Movie;
+  detailLoading?: boolean;
 }
 
 export interface DialogInfoSectionProps {
@@ -101,6 +107,7 @@ export interface DialogInfoSectionProps {
   runtime?: number;
   contentRating?: string;
   movieData?: import("./movie").Movie;
+  detailLoading?: boolean;
 }
 
 export interface VideoControlsProps {

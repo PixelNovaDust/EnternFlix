@@ -1,14 +1,33 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  DIALOG_LAYER_TRANSITION_MS,
+  DIALOG_STACK_PUSH_MS,
+} from "@/constants/dialogTransitions";
 import {
   DialogProvider,
   resetDialogRestorationGuard,
   useDialogManager,
 } from "./useDialogManager";
 
-const wrapper = ({ children }: { children: ReactNode }) =>
-  createElement(DialogProvider, null, children);
+const wrapper = ({ children }: { children: ReactNode }) => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return createElement(
+    QueryClientProvider,
+    { client },
+    createElement(DialogProvider, null, children),
+  );
+};
+
+const afterLayerTransition = () =>
+  vi.advanceTimersByTime(DIALOG_LAYER_TRANSITION_MS + 10);
+
+const afterStackPush = () =>
+  vi.advanceTimersByTime(DIALOG_STACK_PUSH_MS + 10);
 
 const mockSearchParams = vi.hoisted(() => ({
   params: new URLSearchParams(),
@@ -66,7 +85,7 @@ describe("useDialogManager", () => {
     expect(result.current.dialogState.isOpen).toBe(true);
   });
 
-  it("restores ?title= only once and stays closed after dismiss", () => {
+  it("opens ?title= once per pathname+title and stays closed after dismiss", () => {
     mockSearchParams.params = new URLSearchParams("title=from-url");
 
     const { result, rerender } = renderHook(() => useDialogManager(), { wrapper });
@@ -76,7 +95,7 @@ describe("useDialogManager", () => {
 
     act(() => {
       result.current.closeDialog();
-      vi.advanceTimersByTime(510);
+      afterLayerTransition();
     });
 
     expect(result.current.dialogStack).toHaveLength(0);
@@ -89,6 +108,28 @@ describe("useDialogManager", () => {
 
     expect(result.current.dialogStack).toHaveLength(0);
     expect(result.current.dialogState.type).not.toBe("info");
+  });
+
+  it("opens a different ?title= deep link in the same session", () => {
+    mockSearchParams.params = new URLSearchParams("title=first");
+
+    const { result, rerender } = renderHook(() => useDialogManager(), { wrapper });
+
+    expect(result.current.dialogState.titleId).toBe("first");
+
+    act(() => {
+      result.current.closeDialog();
+      afterLayerTransition();
+    });
+
+    mockSearchParams.params = new URLSearchParams("title=second");
+    rerender();
+    act(() => {
+      vi.advanceTimersByTime(0);
+    });
+
+    expect(result.current.dialogState.type).toBe("info");
+    expect(result.current.dialogState.titleId).toBe("second");
   });
 
   it("stacks an info dialog on top of an explore dialog after the transition delay", () => {
@@ -106,7 +147,7 @@ describe("useDialogManager", () => {
     expect(result.current.dialogState.isOpen).toBe(false);
 
     act(() => {
-      vi.advanceTimersByTime(560);
+      afterStackPush();
     });
 
     expect(result.current.dialogState.type).toBe("info");
@@ -126,7 +167,7 @@ describe("useDialogManager", () => {
       result.current.openInfoDialog("title-9");
     });
     act(() => {
-      vi.advanceTimersByTime(560);
+      afterStackPush();
     });
     expect(result.current.dialogStack).toHaveLength(2);
 
@@ -134,7 +175,7 @@ describe("useDialogManager", () => {
       result.current.goBack();
     });
     act(() => {
-      vi.advanceTimersByTime(510);
+      afterLayerTransition();
     });
 
     expect(result.current.dialogStack).toHaveLength(1);
@@ -152,14 +193,14 @@ describe("useDialogManager", () => {
       result.current.openInfoDialog("title-9");
     });
     act(() => {
-      vi.advanceTimersByTime(560);
+      afterStackPush();
     });
 
     act(() => {
       result.current.closeDialog();
     });
     act(() => {
-      vi.advanceTimersByTime(510);
+      afterLayerTransition();
     });
 
     expect(result.current.dialogStack).toHaveLength(0);
@@ -176,7 +217,7 @@ describe("useDialogManager", () => {
       result.current.openInfoDialog("title-42");
     });
     act(() => {
-      vi.advanceTimersByTime(560);
+      afterStackPush();
     });
 
     expect(result.current.dialogStack).toHaveLength(2);
@@ -186,7 +227,7 @@ describe("useDialogManager", () => {
       result.current.goBack();
     });
     act(() => {
-      vi.advanceTimersByTime(510);
+      afterLayerTransition();
     });
 
     expect(result.current.dialogStack).toHaveLength(1);
@@ -196,7 +237,7 @@ describe("useDialogManager", () => {
     expect(result.current.dialogState.discoverType).toBe("latest");
   });
 
-  it("is a no-op when openInfoDialog is called during a transition", () => {
+  it("queues the latest openInfoDialog when called during a transition", () => {
     const { result } = renderHook(() => useDialogManager(), { wrapper });
     act(() => {
       result.current.openExploreDialog("Trending", []);
@@ -209,9 +250,61 @@ describe("useDialogManager", () => {
       result.current.openInfoDialog("title-2");
     });
     act(() => {
-      vi.advanceTimersByTime(560);
+      afterStackPush();
+    });
+    act(() => {
+      afterLayerTransition();
     });
 
-    expect(result.current.dialogState.titleId).toBe("title-1");
+    expect(result.current.dialogState.titleId).toBe("title-2");
+  });
+
+  it("ignores rapid duplicate openInfoDialog for the same title", () => {
+    const { result } = renderHook(() => useDialogManager(), { wrapper });
+
+    act(() => {
+      result.current.openInfoDialog("title-same");
+      result.current.openInfoDialog("title-same");
+    });
+
+    expect(result.current.dialogStack).toHaveLength(1);
+    expect(result.current.dialogState.titleId).toBe("title-same");
+  });
+
+  it("ignores duplicate openCastDialog while the cast layer is opening", () => {
+    const { result } = renderHook(() => useDialogManager(), { wrapper });
+
+    act(() => {
+      result.current.openExploreDialog("People", []);
+    });
+    act(() => {
+      result.current.openCastDialog("p1", "Person One");
+      result.current.openCastDialog("p1", "Person One");
+    });
+    act(() => {
+      afterStackPush();
+    });
+
+    expect(result.current.dialogStack).toHaveLength(2);
+    expect(result.current.dialogState.type).toBe("cast");
+    expect(result.current.dialogState.castId).toBe("p1");
+  });
+
+  it("replaces the top info layer when opening another title from the title dialog", () => {
+    const { result } = renderHook(() => useDialogManager(), { wrapper });
+
+    act(() => {
+      result.current.openInfoDialog("title-a");
+    });
+    act(() => {
+      result.current.openInfoDialog("title-b");
+    });
+    act(() => {
+      afterLayerTransition();
+    });
+
+    expect(result.current.dialogStack).toHaveLength(1);
+    expect(result.current.dialogState.titleId).toBe("title-b");
+    expect(result.current.dialogState.isOpen).toBe(true);
   });
 });

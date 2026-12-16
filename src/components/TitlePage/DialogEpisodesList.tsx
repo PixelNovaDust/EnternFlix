@@ -3,9 +3,13 @@
 import { useCallback, memo, useState } from "react";
 import DialogSeasonSelector from "./DialogSeasonSelector";
 import EpisodeItem from "./EpisodeItem";
-import { DialogEpisodesListProps, DialogEpisode } from "@/types/title";
+import { DialogEpisodesListProps } from "@/types/title";
 
 const INITIAL_EPISODES_COUNT = 8;
+
+function episodeRowKey(episode: DialogEpisodesListProps["episodes"][number]): string {
+  return `${episode.seasonId ?? "season"}-${episode.episodeId ?? episode.id}`;
+}
 
 function DialogEpisodesList({
   episodes,
@@ -33,20 +37,6 @@ function DialogEpisodesList({
     [onSeasonChange],
   );
 
-  const renderEpisode = useCallback(
-    (episode: DialogEpisode, index: number) => (
-      <EpisodeItem
-        key={episode.id}
-        episode={episode}
-        index={index}
-        showAllEpisodes={showAllEpisodes}
-        hasBorder={index < displayedEpisodes.length - 1}
-        contentId={contentId}
-      />
-    ),
-    [displayedEpisodes.length, showAllEpisodes, contentId],
-  );
-
   return (
     <>
       <div className="mt-8">
@@ -59,39 +49,17 @@ function DialogEpisodesList({
           />
         </div>
 
-        <div className="transition-all duration-500 ease-in-out">
-          <div className="space-y-0">
-            {episodes.map((episode, index) => {
-              const isHidden =
-                !showAllEpisodes && index >= INITIAL_EPISODES_COUNT;
-              return (
-                <div
-                  key={episode.id}
-                  className={`transition-all duration-500 ease-in-out ${
-                    isHidden
-                      ? "opacity-0 max-h-0 overflow-hidden transform translate-y-[-10px]"
-                      : "opacity-100 max-h-[200px] transform translate-y-0"
-                  }`}
-                >
-                  <EpisodeItem
-                    episode={episode}
-                    index={index}
-                    showAllEpisodes={showAllEpisodes}
-                    hasBorder={
-                      index <
-                      (showAllEpisodes
-                        ? episodes.length - 1
-                        : Math.min(INITIAL_EPISODES_COUNT, episodes.length) - 1)
-                    }
-                    contentId={contentId}
-                  />
-                </div>
-              );
-            })}
-          </div>
+        <div className="space-y-0">
+          {displayedEpisodes.map((episode, index) => (
+            <EpisodeItem
+              key={episodeRowKey(episode)}
+              episode={episode}
+              hasBorder={index < displayedEpisodes.length - 1}
+              contentId={contentId}
+            />
+          ))}
         </div>
 
-        {}
         {hasMoreEpisodes && (
           <div className="relative my-2 py-2">
             <div className="absolute left-0 right-0 top-1/2 h-px -translate-y-1/2 bg-white/20" />

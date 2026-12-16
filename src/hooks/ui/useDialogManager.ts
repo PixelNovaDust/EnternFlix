@@ -11,6 +11,7 @@ export interface DialogState {
   castId?: string;
   backdropUrl?: string;
   titleId?: string;
+  titleSeedMovie?: Movie;
   zIndex?: number;
   parentDialog?: DialogType;
   discoverType?: string;
@@ -21,6 +22,16 @@ export interface DialogState {
 export {
   DialogProvider,
   useDialogManager,
+  useDialogActions,
+  useDialogIsOpen,
+  useDialogRuntime,
   resetDialogRestorationGuard,
 } from "@/contexts/DialogContext";
-export type { DialogManagerValue } from "@/contexts/DialogContext";
+export type {
+  DialogManagerValue,
+  DialogActionsValue,
+  DialogRuntimeState,
+  DialogMovieOpenTarget,
+  OpenInfoDialogOptions,
+  OpenCastDialogOptions,
+} from "@/contexts/DialogContext";

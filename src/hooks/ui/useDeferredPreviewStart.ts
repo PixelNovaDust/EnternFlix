@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const DEFAULT_IDLE_TIMEOUT_MS = 3000;
 
@@ -9,17 +9,28 @@ const DEFAULT_IDLE_TIMEOUT_MS = 3000;
 export function useDeferredPreviewStart(
   enabled: boolean,
   idleTimeoutMs: number = DEFAULT_IDLE_TIMEOUT_MS,
+  interactionReady: boolean = false,
 ): boolean {
   const [ready, setReady] = useState(false);
+  const sessionLatchedRef = useRef(false);
 
   useEffect(() => {
     if (!enabled) {
+      sessionLatchedRef.current = false;
+      setReady(false);
+      return;
+    }
+
+    if (sessionLatchedRef.current) {
+      setReady(true);
       return;
     }
 
     let cancelled = false;
     const start = () => {
-      if (!cancelled) setReady(true);
+      if (cancelled) return;
+      sessionLatchedRef.current = true;
+      setReady(true);
     };
 
     if (typeof requestIdleCallback === "function") {
@@ -27,7 +38,6 @@ export function useDeferredPreviewStart(
       return () => {
         cancelled = true;
         cancelIdleCallback(id);
-        setReady(false);
       };
     }
 
@@ -35,9 +45,15 @@ export function useDeferredPreviewStart(
     return () => {
       cancelled = true;
       clearTimeout(timer);
-      setReady(false);
     };
   }, [enabled, idleTimeoutMs]);
 
-  return enabled && ready;
+  useEffect(() => {
+    if (!enabled || !interactionReady) return;
+    sessionLatchedRef.current = true;
+    setReady(true);
+  }, [enabled, interactionReady]);
+
+  if (!enabled) return false;
+  return ready || interactionReady;
 }

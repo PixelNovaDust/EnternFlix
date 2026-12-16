@@ -1,6 +1,7 @@
 "use client";
 
 import { Cast, Genre, Tag } from "@/types/movie";
+import { TitleDialogMetadataSkeleton } from "@/components/TitlePage/titleDialogSkeletonParts";
 
 interface DialogMetadataSectionProps {
   casts: Cast[];
@@ -8,6 +9,7 @@ interface DialogMetadataSectionProps {
   moodTags: Tag[];
   isTV: boolean;
   tagline?: string;
+  detailLoading?: boolean;
   onExploreClick?: (
     query: string,
     title: string,
@@ -23,12 +25,21 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
   moodTags,
   isTV,
   tagline,
+  detailLoading = false,
   onExploreClick,
   onScrollToAbout,
 }) => {
+  const castPending = detailLoading && casts.length === 0;
+  const genresPending = detailLoading && genres.length === 0;
+  const metadataPending =
+    detailLoading && (!tagline || castPending || genresPending);
+
   return (
     <div className="space-y-3">
-      {}
+      {metadataPending ? (
+        <TitleDialogMetadataSkeleton />
+      ) : (
+        <>
       {tagline && (
         <div className="pb-1">
           <p className="text-white/70 text-xs sm:text-sm italic leading-relaxed">
@@ -37,7 +48,6 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
         </div>
       )}
 
-      {}
       {casts.length > 0 && (
         <div className="text-xs sm:text-sm">
           <span className="text-gray-400">Cast: </span>
@@ -70,7 +80,6 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
         </div>
       )}
 
-      {}
       {genres.length > 0 && (
         <div className="text-xs sm:text-sm">
           <span className="text-gray-400">Genres: </span>
@@ -108,7 +117,6 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
         </div>
       )}
 
-      {}
       {moodTags.length > 0 && (
         <div className="text-xs sm:text-sm">
           <span className="text-gray-400">
@@ -135,6 +143,8 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
             ))}
           </span>
         </div>
+      )}
+        </>
       )}
     </div>
   );

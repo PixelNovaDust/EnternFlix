@@ -62,16 +62,41 @@ export const getDuration = (data: MovieData): string => {
   }
 };
 
-export const getReleaseYear = (data: MovieData): string => {
+function primaryReleaseDate(data: MovieData): string | undefined {
   const date = data?.releaseDate || data?.firstAirDate;
-  if (!date || date === "0001-01-01") return "Unknown";
+  if (!date || date === "0001-01-01") return undefined;
+  return date;
+}
+
+export const getReleaseYear = (data: MovieData): string => {
+  const date = primaryReleaseDate(data);
+  if (!date) return "Unknown";
   return date.substring(0, 4);
 };
 
-export const getImageUrl = (
-  path: string | null | undefined,
-  _size: string = "w500",
-): string => {
+/** e.g. `Dec 2026` for title dialog metadata. */
+export function formatReleaseMonthYear(data: MovieData): string {
+  const raw = primaryReleaseDate(data);
+  if (!raw) return "Unknown";
+
+  const datePart = raw.split("T")[0] ?? raw;
+  const segments = datePart.split("-").map(Number);
+  const year = segments[0];
+  const month = segments[1];
+  const day = segments[2] ?? 1;
+  if (!year || !month || month < 1 || month > 12) {
+    return getReleaseYear(data);
+  }
+
+  const parsed = new Date(year, month - 1, day);
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    year: "numeric",
+  }).format(parsed);
+}
+
+/** Absolute CDN URL or site-relative path. Width/format tuning is via `next/image` `sizes` + optimizer. */
+export const getImageUrl = (path: string | null | undefined): string => {
   const trimmed = path?.trim();
   if (!trimmed) return "";
 

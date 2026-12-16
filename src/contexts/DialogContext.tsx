@@ -5,14 +5,45 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { scheduleBrowseIdleWarmup } from "@/lib/browse/scheduleBrowseIdleWarmup";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  DIALOG_LAYER_TRANSITION_MS,
+  DIALOG_STACK_PUSH_MS,
+} from "@/constants/dialogTransitions";
+import { prefetchTitleDetail } from "@/lib/query/prefetchTitleDetail";
+import {
+  prefetchPersonDetail,
+  seedPersonQueryCache,
+} from "@/lib/query/prefetchPersonDetail";
+import type { PersonListItem } from "@/types/movie";
+import { createDialogTransitionQueue } from "@/lib/dialog/dialogTransitionQueue";
+import {
+  type InFlightDialogOpen,
+  isDuplicateDialogOpen,
+} from "@/lib/dialog/dialogOpenDedupe";
+import { seedTitleQueryCache } from "@/lib/query/seedTitleCache";
+import { queryKeys } from "@/lib/query/queryKeys";
+import type { PersonDetailData } from "@/services/content/personContent";
 import { DynamicDialogRenderer as DialogRenderer } from "@/utils/dynamicImports";
 import type { Movie } from "@/types/movie";
 import type { DialogState } from "@/hooks/ui/useDialogManager";
+
+export interface OpenInfoDialogOptions {
+  seedMovie?: Movie;
+}
+
+export interface OpenCastDialogOptions {
+  seedPerson?: PersonListItem;
+}
+
+export type DialogMovieOpenTarget = Movie | number | string;
 
 export interface DialogManagerValue {
   dialogState: DialogState;
@@ -27,12 +58,17 @@ export interface DialogManagerValue {
     discoverContent?: string,
     isPaginationEnabled?: boolean,
   ) => void;
-  openInfoDialog: (titleId: string, zIndex?: number) => void;
+  openInfoDialog: (
+    titleId: string,
+    zIndex?: number,
+    options?: OpenInfoDialogOptions,
+  ) => void;
   openCastDialog: (
     castId: string,
     castName: string,
     backdropUrl?: string,
     zIndex?: number,
+    options?: OpenCastDialogOptions,
   ) => void;
   replaceDialog: (newDialog: DialogState, onComplete?: () => void) => void;
   goBack: () => void;
@@ -40,7 +76,25 @@ export interface DialogManagerValue {
   dismissAllDialogs: () => void;
 }
 
-const DialogContext = createContext<DialogManagerValue | null>(null);
+export type DialogActionsValue = Pick<
+  DialogManagerValue,
+  | "openExploreDialog"
+  | "openInfoDialog"
+  | "openCastDialog"
+  | "replaceDialog"
+  | "goBack"
+  | "closeDialog"
+  | "dismissAllDialogs"
+>;
+
+export type DialogRuntimeState = Pick<
+  DialogManagerValue,
+  "dialogState" | "dialogStack" | "hasBackNavigation" | "isTransitioning"
+>;
+
+const DialogActionsContext = createContext<DialogActionsValue | null>(null);
+const DialogOpenContext = createContext(false);
+const DialogRuntimeContext = createContext<DialogRuntimeState | null>(null);
 
 const emptyDialogState: DialogState = {
   type: null,
@@ -49,16 +103,32 @@ const emptyDialogState: DialogState = {
   movies: [],
 };
 
-/** Prevents re-opening the title dialog from `?title=` after the initial consume (e.g. on close). */
-let hasConsumedInitialTitleParam = false;
+/** Last `pathname` + `title` query consumed for deep-link open (avoids duplicate opens, allows new links). */
+let lastConsumedTitleDeepLink: string | null = null;
+/** Last `pathname` + `cast` query consumed for deep-link open. */
+let lastConsumedCastDeepLink: string | null = null;
 
 export function resetDialogRestorationGuard(): void {
-  hasConsumedInitialTitleParam = false;
+  lastConsumedTitleDeepLink = null;
+  lastConsumedCastDeepLink = null;
 }
 
 function useDialogManagerState(): DialogManagerValue {
   const [dialogStack, setDialogStack] = useState<DialogState[]>([]);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const transitionQueueRef = useRef(createDialogTransitionQueue());
+  const inFlightDialogOpenRef = useRef<InFlightDialogOpen | null>(null);
+  const queryClient = useQueryClient();
+
+  const clearInFlightIf = useCallback(
+    (kind: InFlightDialogOpen["kind"], id: string) => {
+      const current = inFlightDialogOpenRef.current;
+      if (current?.kind === kind && current.id === id) {
+        inFlightDialogOpenRef.current = null;
+      }
+    },
+    [],
+  );
   const searchParams = useSearchParams();
   const pathname = usePathname();
 
@@ -133,114 +203,24 @@ function useDialogManagerState(): DialogManagerValue {
     [],
   );
 
-  const openInfoDialog = useCallback(
-    (titleId: string, zIndex?: number) => {
-      if (dialogStack.length > 0) {
-        if (isTransitioning) return;
+  const finishTransition = useCallback(() => {
+    setIsTransitioning(false);
+  }, []);
 
-        setIsTransitioning(true);
-
-        setDialogStack((prev) => {
-          const updated = [...prev];
-          if (updated.length > 0) {
-            updated[updated.length - 1] = {
-              ...updated[updated.length - 1],
-              isOpen: false,
-            };
-          }
-          return updated;
-        });
-
-        setTimeout(() => {
-          setDialogStack((prev) => [
-            ...prev,
-            {
-              type: "info",
-              isOpen: true,
-              title: "",
-              movies: [],
-              titleId,
-              zIndex,
-            },
-          ]);
-          setIsTransitioning(false);
-        }, 550);
-      } else {
-        setDialogStack([
-          {
-            type: "info",
-            isOpen: true,
-            title: "",
-            movies: [],
-            titleId,
-            zIndex,
-          },
-        ]);
-      }
-    },
-    [dialogStack.length, isTransitioning],
-  );
-
-  const openCastDialog = useCallback(
-    (
-      castId: string,
-      castName: string,
-      backdropUrl?: string,
-      zIndex?: number,
-    ) => {
-      if (dialogStack.length > 0) {
-        if (isTransitioning) return;
-
-        setIsTransitioning(true);
-
-        setDialogStack((prev) => {
-          const updated = [...prev];
-          if (updated.length > 0) {
-            updated[updated.length - 1] = {
-              ...updated[updated.length - 1],
-              isOpen: false,
-            };
-          }
-          return updated;
-        });
-
-        setTimeout(() => {
-          setDialogStack((prev) => [
-            ...prev,
-            {
-              type: "cast",
-              isOpen: true,
-              title: castName,
-              castId,
-              castName,
-              backdropUrl,
-              movies: [],
-              zIndex,
-            },
-          ]);
-          setIsTransitioning(false);
-        }, 550);
-      } else {
-        setDialogStack([
-          {
-            type: "cast",
-            isOpen: true,
-            title: castName,
-            castId,
-            castName,
-            backdropUrl,
-            movies: [],
-            zIndex,
-          },
-        ]);
-      }
-    },
-    [dialogStack.length, isTransitioning],
-  );
+  useEffect(() => {
+    if (isTransitioning) return;
+    if (!transitionQueueRef.current.hasPending()) return;
+    transitionQueueRef.current.flush();
+  }, [dialogStack, isTransitioning]);
 
   const replaceDialog = useCallback(
-    (newDialog: DialogState, onComplete?: () => void) => {
-      if (isTransitioning) return;
+    (newDialog: DialogState, onComplete?: () => void, fromQueue = false) => {
+      if (isTransitioning && !fromQueue) {
+        transitionQueueRef.current.enqueue(() =>
+          replaceDialog(newDialog, onComplete, true),
+        );
+        return;
+      }
 
       setIsTransitioning(true);
 
@@ -261,11 +241,173 @@ function useDialogManagerState(): DialogManagerValue {
           updated[updated.length - 1] = { ...newDialog, isOpen: true };
           return updated;
         });
-        setIsTransitioning(false);
+        finishTransition();
         onComplete?.();
-      }, 500);
+      }, DIALOG_LAYER_TRANSITION_MS);
     },
-    [isTransitioning],
+    [finishTransition, isTransitioning],
+  );
+
+  const openInfoDialog = useCallback(
+    (
+      titleId: string,
+      zIndex?: number,
+      options?: OpenInfoDialogOptions,
+      fromQueue = false,
+    ) => {
+      if (
+        isDuplicateDialogOpen({
+          kind: "info",
+          id: titleId,
+          stack: dialogStack,
+          inFlight: inFlightDialogOpenRef.current,
+        })
+      ) {
+        return;
+      }
+
+      if (isTransitioning && !fromQueue) {
+        transitionQueueRef.current.enqueue(() =>
+          openInfoDialog(titleId, zIndex, options, true),
+        );
+        return;
+      }
+
+      inFlightDialogOpenRef.current = { kind: "info", id: titleId };
+
+      if (options?.seedMovie) {
+        seedTitleQueryCache(queryClient, titleId, options.seedMovie);
+      } else {
+        prefetchTitleDetail(queryClient, titleId);
+      }
+
+      const infoLayer: DialogState = {
+        type: "info",
+        isOpen: true,
+        title: "",
+        movies: [],
+        titleId,
+        titleSeedMovie: options?.seedMovie,
+        zIndex,
+      };
+
+      if (dialogStack.length > 0) {
+        const top = dialogStack[dialogStack.length - 1];
+        if (
+          top.type === "info" &&
+          top.isOpen &&
+          top.titleId !== titleId
+        ) {
+          replaceDialog(infoLayer, () => {
+            clearInFlightIf("info", titleId);
+          });
+          return;
+        }
+
+        setIsTransitioning(true);
+
+        setDialogStack((prev) => {
+          const updated = [...prev];
+          if (updated.length > 0) {
+            updated[updated.length - 1] = {
+              ...updated[updated.length - 1],
+              isOpen: false,
+            };
+          }
+          return updated;
+        });
+
+        setTimeout(() => {
+          setDialogStack((prev) => [...prev, infoLayer]);
+          finishTransition();
+          clearInFlightIf("info", titleId);
+        }, DIALOG_STACK_PUSH_MS);
+      } else {
+        setDialogStack([infoLayer]);
+        clearInFlightIf("info", titleId);
+      }
+    },
+    [
+      clearInFlightIf,
+      dialogStack,
+      finishTransition,
+      isTransitioning,
+      queryClient,
+      replaceDialog,
+    ],
+  );
+
+  const openCastDialog = useCallback(
+    (
+      castId: string,
+      castName: string,
+      backdropUrl?: string,
+      zIndex?: number,
+      options?: OpenCastDialogOptions,
+      fromQueue = false,
+    ) => {
+      if (
+        isDuplicateDialogOpen({
+          kind: "cast",
+          id: castId,
+          stack: dialogStack,
+          inFlight: inFlightDialogOpenRef.current,
+        })
+      ) {
+        return;
+      }
+
+      if (isTransitioning && !fromQueue) {
+        transitionQueueRef.current.enqueue(() =>
+          openCastDialog(castId, castName, backdropUrl, zIndex, options, true),
+        );
+        return;
+      }
+
+      inFlightDialogOpenRef.current = { kind: "cast", id: castId };
+
+      if (options?.seedPerson) {
+        seedPersonQueryCache(queryClient, castId, options.seedPerson);
+      } else {
+        prefetchPersonDetail(queryClient, castId);
+      }
+
+      const castLayer: DialogState = {
+        type: "cast",
+        isOpen: true,
+        title: castName,
+        castId,
+        castName,
+        backdropUrl,
+        movies: [],
+        zIndex,
+      };
+
+      if (dialogStack.length > 0) {
+        setIsTransitioning(true);
+
+        setDialogStack((prev) => {
+          const updated = [...prev];
+          if (updated.length > 0) {
+            updated[updated.length - 1] = {
+              ...updated[updated.length - 1],
+              isOpen: false,
+            };
+          }
+          return updated;
+        });
+
+        setTimeout(() => {
+          setDialogStack((prev) => [...prev, castLayer]);
+          finishTransition();
+          clearInFlightIf("cast", castId);
+        }, DIALOG_STACK_PUSH_MS);
+      } else {
+        setDialogStack([castLayer]);
+        clearInFlightIf("cast", castId);
+      }
+    },
+    [clearInFlightIf, dialogStack, finishTransition, isTransitioning, queryClient],
   );
 
   const goBack = useCallback(() => {
@@ -295,12 +437,15 @@ function useDialogManagerState(): DialogManagerValue {
         }
         return updated;
       });
-      setIsTransitioning(false);
-    }, 500);
-  }, [dialogStack.length, isTransitioning]);
+      finishTransition();
+    }, DIALOG_LAYER_TRANSITION_MS);
+  }, [dialogStack.length, finishTransition, isTransitioning]);
 
   const closeDialog = useCallback(() => {
-    if (isTransitioning) return;
+    if (isTransitioning) {
+      transitionQueueRef.current.enqueue(() => closeDialog());
+      return;
+    }
 
     setIsTransitioning(true);
 
@@ -317,14 +462,17 @@ function useDialogManagerState(): DialogManagerValue {
 
     setTimeout(() => {
       setDialogStack([]);
-      setIsTransitioning(false);
-    }, 500);
-  }, [isTransitioning]);
+      inFlightDialogOpenRef.current = null;
+      finishTransition();
+    }, DIALOG_LAYER_TRANSITION_MS);
+  }, [finishTransition, isTransitioning]);
 
   const hasBackNavigation = dialogStack.length > 1;
 
   const openInfoDialogRef = useRef(openInfoDialog);
   openInfoDialogRef.current = openInfoDialog;
+  const openCastDialogRef = useRef(openCastDialog);
+  openCastDialogRef.current = openCastDialog;
 
   useEffect(() => {
     if (pathname === "/watch") {
@@ -335,15 +483,42 @@ function useDialogManagerState(): DialogManagerValue {
   }, [pathname]);
 
   useEffect(() => {
-    if (hasConsumedInitialTitleParam) return;
     if (pathname === "/watch") return;
     const titleParam = searchParams.get("title");
     if (!titleParam) return;
-    hasConsumedInitialTitleParam = true;
+    const deepLinkKey = `${pathname}?title=${titleParam}`;
+    if (lastConsumedTitleDeepLink === deepLinkKey) return;
+    lastConsumedTitleDeepLink = deepLinkKey;
     openInfoDialogRef.current(titleParam);
   }, [searchParams, pathname]);
 
+  useEffect(() => {
+    if (pathname === "/watch") return;
+
+    const castParam = searchParams.get("cast");
+    if (!castParam) return;
+
+    const deepLinkKey = `${pathname}?cast=${castParam}`;
+    const top = dialogStack[dialogStack.length - 1];
+    if (top?.type === "cast" && top.castId === castParam && top.isOpen) {
+      lastConsumedCastDeepLink = deepLinkKey;
+      return;
+    }
+
+    if (lastConsumedCastDeepLink === deepLinkKey) return;
+    lastConsumedCastDeepLink = deepLinkKey;
+
+    const cached = queryClient.getQueryData<PersonDetailData>(
+      queryKeys.person(castParam),
+    );
+    const castName = cached?.name || top?.castName || "Performer";
+
+    openCastDialogRef.current(castParam, castName, undefined, 10001);
+  }, [searchParams, pathname, dialogStack, queryClient]);
+
   const dismissAllDialogs = useCallback(() => {
+    transitionQueueRef.current.clear();
+    inFlightDialogOpenRef.current = null;
     setDialogStack([]);
     setIsTransitioning(false);
   }, []);
@@ -364,43 +539,108 @@ function useDialogManagerState(): DialogManagerValue {
 }
 
 export function DialogProvider({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    scheduleBrowseIdleWarmup({ hls: true, titleDialog: true, castDialog: true });
+  }, []);
+
   const manager = useDialogManagerState();
   const {
+    dialogState,
     dialogStack,
     hasBackNavigation,
+    isTransitioning,
+    openExploreDialog,
     openInfoDialog,
     openCastDialog,
+    replaceDialog,
     goBack,
     closeDialog,
+    dismissAllDialogs,
   } = manager;
 
+  const actionsValue = useMemo<DialogActionsValue>(
+    () => ({
+      openExploreDialog,
+      openInfoDialog,
+      openCastDialog,
+      replaceDialog,
+      goBack,
+      closeDialog,
+      dismissAllDialogs,
+    }),
+    [
+      openExploreDialog,
+      openInfoDialog,
+      openCastDialog,
+      replaceDialog,
+      goBack,
+      closeDialog,
+      dismissAllDialogs,
+    ],
+  );
+
+  const runtimeValue = useMemo<DialogRuntimeState>(
+    () => ({
+      dialogState,
+      dialogStack,
+      hasBackNavigation,
+      isTransitioning,
+    }),
+    [dialogState, dialogStack, hasBackNavigation, isTransitioning],
+  );
+
   const handleTitleOpen = useCallback(
-    (movieId: number | string) => {
-      openInfoDialog(movieId.toString(), 10000);
+    (target: DialogMovieOpenTarget) => {
+      if (typeof target === "object" && target !== null && "id" in target) {
+        openInfoDialog(String(target.id), 10000, { seedMovie: target });
+        return;
+      }
+      openInfoDialog(String(target), 10000);
     },
     [openInfoDialog],
   );
 
   return (
-    <DialogContext.Provider value={manager}>
-      {children}
-      <DialogRenderer
-        dialogStack={dialogStack}
-        hasBackNavigation={hasBackNavigation}
-        onClose={closeDialog}
-        onBack={goBack}
-        onMovieClick={handleTitleOpen}
-        onInfoDialogOpen={handleTitleOpen}
-        onOpenCastDialog={openCastDialog}
-      />
-    </DialogContext.Provider>
+    <DialogActionsContext.Provider value={actionsValue}>
+      <DialogOpenContext.Provider value={dialogState.isOpen}>
+        <DialogRuntimeContext.Provider value={runtimeValue}>
+          {children}
+          <DialogRenderer
+            dialogStack={dialogStack}
+            hasBackNavigation={hasBackNavigation}
+            onClose={closeDialog}
+            onBack={goBack}
+            onMovieClick={handleTitleOpen}
+            onInfoDialogOpen={handleTitleOpen}
+            onOpenCastDialog={openCastDialog}
+          />
+        </DialogRuntimeContext.Provider>
+      </DialogOpenContext.Provider>
+    </DialogActionsContext.Provider>
   );
 }
 
-export function useDialogManager(): DialogManagerValue {
-  const context = useContext(DialogContext);
+export function useDialogActions(): DialogActionsValue {
+  const context = useContext(DialogActionsContext);
   if (!context) {
-    throw new Error("useDialogManager must be used within DialogProvider");
+    throw new Error("useDialogActions must be used within DialogProvider");
   }
   return context;
+}
+
+/** Subscribes only to open/closed — avoids list/card re-renders on stack transitions. */
+export function useDialogIsOpen(): boolean {
+  return useContext(DialogOpenContext);
+}
+
+export function useDialogRuntime(): DialogRuntimeState {
+  const context = useContext(DialogRuntimeContext);
+  if (!context) {
+    throw new Error("useDialogRuntime must be used within DialogProvider");
+  }
+  return context;
+}
+
+export function useDialogManager(): DialogManagerValue {
+  return { ...useDialogRuntime(), ...useDialogActions() };
 }

@@ -1,62 +1,20 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import NotFoundContent from "@/components/NotFound/NotFoundContent";
 import {
-  getHttpErrorStatus,
-  shouldShowApiErrorPage,
-} from "@/lib/api/httpError";
-
-interface ApiErrorSnapshot {
-  status?: number;
-}
-
-function isCriticalQueryKey(
-  queryKey: readonly unknown[],
-  pathname: string,
-): boolean {
-  const root = String(queryKey[0] ?? "");
-
-  switch (root) {
-    case "title":
-    case "person":
-    case "socialPlatform":
-    case "search":
-    case "personsSearch":
-      return false;
-    case "playback":
-      return pathname === "/watch";
-    default:
-      return true;
-  }
-}
-
-function findCriticalApiError(
-  queries: {
-    queryKey: readonly unknown[];
-    state: { status: string; error: unknown };
-  }[],
-  pathname: string,
-): ApiErrorSnapshot | null {
-  for (const query of queries) {
-    if (query.state.status !== "error") continue;
-    if (!isCriticalQueryKey(query.queryKey, pathname)) continue;
-    if (!shouldShowApiErrorPage(query.state.error)) continue;
-    return { status: getHttpErrorStatus(query.state.error) };
-  }
-  return null;
-}
-
-function sameApiError(
-  a: ApiErrorSnapshot | null,
-  b: ApiErrorSnapshot | null,
-): boolean {
-  if (a === null && b === null) return true;
-  if (a === null || b === null) return false;
-  return a.status === b.status;
-}
+  findCriticalApiError,
+  isCriticalQueryKey,
+  sameApiError,
+  shouldSyncCriticalApiErrorOnCacheEvent,
+  type ApiErrorSnapshot,
+} from "@/lib/query/criticalApiQueries";
+import {
+  activeWatchPlaybackFromSearchParams,
+} from "@/lib/watch/activeWatchPlaybackQuery";
+import { queryKeys } from "@/lib/query/queryKeys";
 
 export default function CriticalApiErrorGate({
   children,
@@ -65,6 +23,16 @@ export default function CriticalApiErrorGate({
 }) {
   const queryClient = useQueryClient();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const watchSearchKey = searchParams.toString();
+  const activeWatch = useMemo(() => {
+    if (pathname !== "/watch") return null;
+    return activeWatchPlaybackFromSearchParams(searchParams);
+  }, [pathname, watchSearchKey, searchParams]);
+  const watchErrorScopeKey = activeWatch
+    ? `${activeWatch.contentType}:${activeWatch.contentId}:${activeWatch.seasonId}:${activeWatch.episodeId}`
+    : pathname;
+
   const [apiError, setApiError] = useState<ApiErrorSnapshot | null>(null);
   const isShowingErrorPageRef = useRef(false);
 
@@ -72,27 +40,56 @@ export default function CriticalApiErrorGate({
     isShowingErrorPageRef.current = apiError !== null;
   }, [apiError]);
 
+  useEffect(() => {
+    isShowingErrorPageRef.current = false;
+    setApiError(null);
+  }, [watchErrorScopeKey]);
+
   const syncFromCache = useCallback(() => {
     if (isShowingErrorPageRef.current) return;
 
     queueMicrotask(() => {
       if (isShowingErrorPageRef.current) return;
+      const criticalQueries = queryClient
+        .getQueryCache()
+        .findAll({
+          predicate: (query) =>
+            isCriticalQueryKey(query.queryKey, pathname, activeWatch),
+        });
       const next = findCriticalApiError(
-        queryClient.getQueryCache().getAll(),
+        criticalQueries,
         pathname,
+        activeWatch,
       );
       setApiError((prev) => (sameApiError(prev, next) ? prev : next));
     });
-  }, [queryClient, pathname]);
+  }, [queryClient, pathname, activeWatch]);
 
   useEffect(() => {
     syncFromCache();
-    return queryClient.getQueryCache().subscribe(() => {
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (
+        !shouldSyncCriticalApiErrorOnCacheEvent(event, pathname, activeWatch)
+      ) {
+        return;
+      }
       syncFromCache();
     });
-  }, [queryClient, syncFromCache]);
+  }, [queryClient, syncFromCache, pathname, activeWatch]);
 
   const handleRetry = () => {
+    isShowingErrorPageRef.current = false;
+    setApiError(null);
+    if (activeWatch) {
+      const base = queryKeys.playback(
+        activeWatch.contentType,
+        activeWatch.contentId,
+        activeWatch.seasonId,
+        activeWatch.episodeId,
+      );
+      void queryClient.invalidateQueries({ queryKey: base });
+      return;
+    }
     window.location.reload();
   };
 

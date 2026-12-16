@@ -100,7 +100,7 @@ const PreviewProgressiveVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
         className={className}
         muted={muted}
         playsInline
-        preload="metadata"
+        preload="auto"
         disablePictureInPicture
         onEnded={onEnded}
         onPlay={onPlay}

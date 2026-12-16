@@ -1,4 +1,8 @@
 import type { Person, PersonListItem } from "@/types/movie";
+import {
+  normalizePersonSocialPresence,
+  type PersonSocialPresenceEntry,
+} from "@/services/content/personSocialAccounts";
 
 export interface PublicPersonListItem {
   id: number | string;
@@ -17,5 +21,9 @@ export function normalizePersonListItem(
 }
 
 export function normalizePerson(person: PublicPerson): Person {
-  return { ...person, id: String(person.id) };
+  const id = String(person.id);
+  const socialPresence = normalizePersonSocialPresence(
+    person.socialPresence as PersonSocialPresenceEntry[] | undefined,
+  );
+  return { ...person, id, socialPresence };
 }

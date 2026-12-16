@@ -102,7 +102,6 @@ docker buildx build \
   --platform "$platform" \
   "${tags[@]}" \
   --build-arg "APP_VERSION=${tag}" \
-  --build-arg "APP_ENV=${env_name}" \
   --label "org.opencontainers.image.title=enternflix" \
   --label "org.opencontainers.image.version=${tag}" \
   --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \

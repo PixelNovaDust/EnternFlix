@@ -4,6 +4,7 @@ import { DialogAboutSectionProps } from "@/types/title";
 import { getContentRatingDescription } from "@/constants/contentRating";
 import { getContentRating } from "@/utils/contentHelpers";
 import type { Movie } from "@/types/movie";
+import { TitleDialogAboutBodySkeleton } from "@/components/TitlePage/titleDialogSkeletonParts";
 
 export default function DialogAboutSection({
   title,
@@ -20,6 +21,7 @@ export default function DialogAboutSection({
   originalLanguage,
   onExploreClick,
   movieData,
+  detailLoading = false,
 }: DialogAboutSectionProps) {
   const rating = movieData
     ? getContentRating(movieData)
@@ -71,14 +73,28 @@ export default function DialogAboutSection({
   const formattedLanguage = formatLanguage(originalLanguage);
   const formattedCountries = formatCountries(originCountry);
 
+  const aboutBodyPending =
+    detailLoading &&
+    !formattedDate &&
+    !formattedLanguage &&
+    !formattedCountries &&
+    productionCompanies.length === 0 &&
+    casts.length === 0 &&
+    genres.length === 0 &&
+    tags.length === 0 &&
+    moodTags.length === 0;
+
   return (
-    <div id="about-section" className="mt-12">
+    <div id="about-section" className="mt-6 sm:mt-8 lg:mt-12">
       <h2 className="text-white/80 text-lg sm:text-xl mb-4 sm:mb-6">
         About <span className="font-medium text-xl sm:text-2xl">{title}</span>
       </h2>
 
       <div className="space-y-2">
-        {}
+        {aboutBodyPending ? (
+          <TitleDialogAboutBodySkeleton />
+        ) : (
+          <>
         {formattedDate && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Release Date: </span>
@@ -86,7 +102,6 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {}
         {formattedLanguage && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Original Language: </span>
@@ -94,7 +109,6 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {}
         {formattedCountries && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Origin Country: </span>
@@ -102,7 +116,6 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {}
         {productionCompanies && productionCompanies.length > 0 && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Studio: </span>
@@ -124,7 +137,6 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {}
         {casts && casts.length > 0 && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Cast: </span>
@@ -146,7 +158,6 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {}
         {genres && genres.length > 0 && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Genres: </span>
@@ -173,7 +184,6 @@ export default function DialogAboutSection({
           </div>
         )}
 
-        {}
         {tags && tags.length > 0 && (
           <div className="text-xs sm:text-sm">
             <span className="text-gray-400">Tags: </span>
@@ -241,6 +251,8 @@ export default function DialogAboutSection({
             </p>
           )}
         </div>
+          </>
+        )}
       </div>
     </div>
   );

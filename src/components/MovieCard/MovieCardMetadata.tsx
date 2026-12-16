@@ -24,7 +24,6 @@ export default function MovieCardMetadata({
         <span className="text-white text-sm ml-2">{releaseYear}</span>
       </p>
 
-      {}
       <div className="flex flex-row gap-2 items-center">
         <span className="text-white/60 text-xs font-light border-[0.5px] border-white/60 px-1.5 py-0.5 rounded-sm">
           {rating}
@@ -35,7 +34,6 @@ export default function MovieCardMetadata({
         </span>
       </div>
 
-      {}
       {displayTags.length > 0 && (
         <div className="flex flex-row gap-1 items-center text-white text-xs font-light">
           {displayTags.map((tag, index) => (

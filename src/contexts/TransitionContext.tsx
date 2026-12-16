@@ -10,11 +10,17 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
+export type NavigateWithTransitionOptions = {
+  /** Default 500ms; use 0 for watch/play navigation. */
+  delayMs?: number;
+};
+
 interface TransitionContextType {
   isTransitioning: boolean;
   navigateWithTransition: (
     url: string,
     onBeforeTransition?: () => void,
+    options?: NavigateWithTransitionOptions,
   ) => void;
 }
 
@@ -51,24 +57,45 @@ export function TransitionProvider({
     }
   }, [isTransitioning]);
 
-  const finishTransition = useCallback(() => {
-    pendingPathRef.current = null;
+  const clearNavigationTimers = useCallback(() => {
+    if (transitionTimerRef.current) {
+      clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
     if (settleTimerRef.current) {
       clearTimeout(settleTimerRef.current);
       settleTimerRef.current = null;
     }
-    setIsTransitioning(false);
-    isNavigatingRef.current = false;
   }, []);
 
+  const finishTransition = useCallback(() => {
+    pendingPathRef.current = null;
+    clearNavigationTimers();
+    setIsTransitioning(false);
+    isNavigatingRef.current = false;
+  }, [clearNavigationTimers]);
+
   const navigateWithTransition = useCallback(
-    (url: string, onBeforeTransition?: () => void) => {
-      if (isNavigatingRef.current) return;
+    (
+      url: string,
+      onBeforeTransition?: () => void,
+      options?: NavigateWithTransitionOptions,
+    ) => {
+      clearNavigationTimers();
       isNavigatingRef.current = true;
       pendingPathRef.current = pathnameFromAppUrl(url);
 
       if (onBeforeTransition) {
         onBeforeTransition();
+      }
+
+      const delayMs = options?.delayMs ?? 500;
+      if (delayMs <= 0) {
+        router.push(url);
+        settleTimerRef.current = setTimeout(() => {
+          finishTransition();
+        }, 8000);
+        return;
       }
 
       setIsTransitioning(true);
@@ -78,7 +105,7 @@ export function TransitionProvider({
         settleTimerRef.current = setTimeout(() => {
           finishTransition();
         }, 8000);
-      }, 500);
+      }, delayMs);
     },
     [router, finishTransition],
   );
@@ -115,7 +142,6 @@ export function TransitionProvider({
     <TransitionContext.Provider
       value={{ isTransitioning, navigateWithTransition }}
     >
-      {}
       <div
         className={`transition-opacity duration-500 ${
           isTransitioning ? "opacity-0" : "opacity-100"
@@ -124,7 +150,6 @@ export function TransitionProvider({
         {children}
       </div>
 
-      {}
       <div
         className={`fixed inset-0 bg-black z-[99999] pointer-events-none transition-opacity duration-500 ${
           isTransitioning ? "opacity-100" : "opacity-0"

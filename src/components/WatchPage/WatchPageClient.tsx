@@ -1,11 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import WatchPageLoader from "@/components/WatchPage/WatchPageLoader";
+import type { PlaybackInfo } from "@/types/playback";
 
+/** Code-split only; route `loading.tsx` already shows the watch spinner. */
 const WatchPageContent = dynamic(
   () => import("@/components/WatchPage/WatchPageContent"),
-  { ssr: false, loading: () => <WatchPageLoader /> },
+  { ssr: false },
 );
 
 interface WatchPageClientProps {
@@ -13,6 +14,7 @@ interface WatchPageClientProps {
   contentType: "movie" | "tv" | "scene";
   seasonId?: string | null;
   episodeId?: string | null;
+  initialPlaybackInfo?: PlaybackInfo;
 }
 
 export default function WatchPageClient(props: WatchPageClientProps) {

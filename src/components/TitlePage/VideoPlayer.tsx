@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useCallback } from "react";
+import { useEffect, useCallback } from "react";
 import RemoteImage from "@/components/UI/RemoteImage";
 import PreviewVideo from "@/components/UI/PreviewVideo";
 import { TitleVideoPlayerProps } from "@/types/title";
 import { getImageUrl } from "@/utils/movieHelpers";
-import { constructVideoUrl } from "@/utils/videoHelpers";
 import { usePreviewHlsPlayback } from "@/hooks/video/usePreviewHlsPlayback";
 import { usePreviewVideoUrl } from "@/hooks/video/usePreviewVideoUrl";
+import { PREVIEW_VIDEO_CROSSFADE_CLASS } from "@/constants/video";
+import { useClaimPreviewSession } from "@/hooks/video/usePreviewSession";
 
 export default function VideoPlayer({
   data,
@@ -30,18 +31,15 @@ export default function VideoPlayer({
     onFirstFrame: () => onVideoLoaded?.(),
   });
 
-  const resolvedPreviewUrl = usePreviewVideoUrl(
+  const videoUrl = usePreviewVideoUrl(
     data,
-    Boolean(data) && !previewVideoPath,
+    Boolean(data),
+    previewVideoPath,
   );
-
-  const videoUrl = useMemo(() => {
-    if (!data) return null;
-    if (previewVideoPath) {
-      return constructVideoUrl(previewVideoPath);
-    }
-    return resolvedPreviewUrl;
-  }, [data, previewVideoPath, resolvedPreviewUrl]);
+  const previewClaimed = useClaimPreviewSession(
+    "title-dialog",
+    Boolean(showVideo && videoUrl),
+  );
 
   useEffect(() => {
     if (videoUrl) {
@@ -63,28 +61,28 @@ export default function VideoPlayer({
     }
   }, [handlePreviewPlay, onVideoLoaded, videoRef]);
 
-  const backdropUrl = getImageUrl(data.backdropPath || "", "original");
+  const backdropUrl = getImageUrl(data.backdropPath || "");
 
   return (
     <>
       <RemoteImage
-        className={`absolute inset-0 w-full h-full object-cover object-center brightness-[60%] transition-opacity duration-[1500ms] ease-in-out ${
+        className={`absolute inset-0 w-full h-full object-cover object-center brightness-[60%] ${PREVIEW_VIDEO_CROSSFADE_CLASS} ${
           showPreviewVisual ? "opacity-0" : "opacity-100"
         }`}
         src={backdropUrl || null}
         alt={`${data.title ?? ""} backdrop`}
         fill
         sizes="100vw"
-        priority
+        originalQuality
         fallbackClassName="rounded-none bg-zinc-900"
       />
 
-      {showVideo && videoUrl && (
+      {previewClaimed && showVideo && videoUrl && (
         <PreviewVideo
           ref={videoRef}
           src={videoUrl}
           muted={isMuted}
-          className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-[1500ms] ease-in-out ${
+          className={`absolute inset-0 w-full h-full object-cover object-center ${PREVIEW_VIDEO_CROSSFADE_CLASS} ${
             showPreviewVisual ? "opacity-100" : "opacity-0"
           }`}
           onPlay={handlePlay}

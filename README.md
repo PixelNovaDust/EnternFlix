@@ -84,7 +84,7 @@ Two variables are required; everything else has safe defaults. Full table in [do
 | `NEXT_PUBLIC_CUSTOM_IMAGE_BASE_URL` | Yes      | Image CDN origin             |
 | `NEXT_PUBLIC_SITE_URL`              | No       | Canonical site URL for SEO   |
 | `NEXT_PUBLIC_HTTP_TIMEOUT_MS`       | No       | Axios per-request timeout    |
-| `NEXT_PUBLIC_ENABLE_LOGGING`        | No       | Toggle client logger         |
+| `NEXT_PUBLIC_LOG_LEVEL`             | No       | Client logger verbosity      |
 | `NEXT_PUBLIC_IMAGE_HOSTS`           | No       | Extra hosts for `next/image` |
 
 Server-side validation (`src/lib/env/env.ts`) fails fast on missing required values.

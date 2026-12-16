@@ -55,20 +55,16 @@ describe("Property 1: Utility Function Determinism", () => {
   describe("movieHelpers.ts", () => {
     it("getImageUrl produces consistent results", () => {
       fc.assert(
-        fc.property(
-          fc.option(fc.string(), { nil: null }),
-          fc.constantFrom("w500", "w780", "original"),
-          (path, size) => {
-            const result1 = getImageUrl(path, size);
-            const result2 = getImageUrl(path, size);
-            const result3 = getImageUrl(path, size);
+        fc.property(fc.option(fc.string(), { nil: null }), (path) => {
+          const result1 = getImageUrl(path);
+          const result2 = getImageUrl(path);
+          const result3 = getImageUrl(path);
 
-            expect(result1).toBe(result2);
-            expect(result2).toBe(result3);
+          expect(result1).toBe(result2);
+          expect(result2).toBe(result3);
 
-            return result1 === result2 && result2 === result3;
-          },
-        ),
+          return result1 === result2 && result2 === result3;
+        }),
         { numRuns: 100 },
       );
     });
@@ -284,7 +280,7 @@ describe("Property 1: Utility Function Determinism", () => {
       fc.assert(
         fc.property(movieArbitrary, (movie) => {
           const sequence1 = {
-            imageUrl: getImageUrl(movie.backdropPath, "w500"),
+            imageUrl: getImageUrl(movie.backdropPath),
             releaseYear: getReleaseYear(movie),
             contentType: getContentType(movie),
             contentRating: getContentRating(movie),
@@ -293,7 +289,7 @@ describe("Property 1: Utility Function Determinism", () => {
           };
 
           const sequence2 = {
-            imageUrl: getImageUrl(movie.backdropPath, "w500"),
+            imageUrl: getImageUrl(movie.backdropPath),
             releaseYear: getReleaseYear(movie),
             contentType: getContentType(movie),
             contentRating: getContentRating(movie),
@@ -302,7 +298,7 @@ describe("Property 1: Utility Function Determinism", () => {
           };
 
           const sequence3 = {
-            imageUrl: getImageUrl(movie.backdropPath, "w500"),
+            imageUrl: getImageUrl(movie.backdropPath),
             releaseYear: getReleaseYear(movie),
             contentType: getContentType(movie),
             contentRating: getContentRating(movie),
@@ -327,7 +323,7 @@ describe("Property 1: Utility Function Determinism", () => {
         fc.property(movieArbitrary, (movie) => {
           const originalMovie = structuredClone(movie);
 
-          getImageUrl(movie.backdropPath, "w500");
+          getImageUrl(movie.backdropPath);
           getReleaseYear(movie);
           getContentType(movie);
           getContentRating(movie);

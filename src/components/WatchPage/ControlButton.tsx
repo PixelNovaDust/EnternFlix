@@ -16,8 +16,8 @@ export default function ControlButton({
   return (
     <button
       onClick={onClick}
-      className={`text-white transition-transform duration-200 ease-in-out hover:scale-110 p-1.5 sm:p-2 rounded-full [&>svg]:w-7 [&>svg]:h-7 sm:[&>svg]:w-8 sm:[&>svg]:h-8 md:[&>svg]:w-9 md:[&>svg]:h-9 ${
-        isActive ? "scale-125" : ""
+      className={`text-white transition-transform duration-200 ease-in-out hover:scale-110 rounded-full p-0.5 sm:p-1.5 md:p-2 [&>svg]:h-5 [&>svg]:w-5 sm:[&>svg]:h-7 sm:[&>svg]:w-7 md:[&>svg]:h-8 md:[&>svg]:w-8 lg:[&>svg]:h-9 lg:[&>svg]:w-9 ${
+        isActive ? "scale-110 sm:scale-125" : ""
       } ${className}`}
       title={title}
     >
