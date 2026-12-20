@@ -1,4 +1,3 @@
-import Link from "next/link";
 import React from "react";
 import FooterBrand from "./FooterBrand";
 import FooterLinkGroup from "./FooterLinkGroup";
@@ -14,9 +13,9 @@ const navigationLinks = [
 const accountLinks = [{ href: "/browse", label: "Browse" }];
 
 const legalLinks = [
-  { href: "#", label: "Privacy Policy" },
-  { href: "#", label: "Terms of Service" },
-  { href: "#", label: "About Us" },
+  { label: "Privacy Policy", legalId: "privacy" as const },
+  { label: "Terms of Service", legalId: "terms" as const },
+  { label: "About Us", legalId: "about" as const },
 ];
 
 const contactLinks = [
@@ -26,6 +25,7 @@ const contactLinks = [
     href: "mailto:support@enternflix.com",
     label: "support@enternflix.com",
     isEmail: true,
+    openInNewTab: true,
   },
 ];
 
@@ -49,23 +49,13 @@ export default function Footer() {
             <p className="text-xs sm:text-sm text-center md:text-left">
               &copy; {new Date().getFullYear()} EnternFlix. All rights reserved.
             </p>
-            <div className="flex space-x-4 sm:space-x-6 text-xs sm:text-sm">
-              <span
-                className="text-zinc-400"
-                aria-label={`Application version ${versionLabel}`}
-                data-testid="app-version"
-              >
-                {versionLabel}
-              </span>
-              <Link
-                href="https://github.com/xanderbilla/EnternFlix"
-                className="hover:text-white transition"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                GitHub
-              </Link>
-            </div>
+            <span
+              className="text-xs sm:text-sm text-zinc-400"
+              aria-label={`Application version ${versionLabel}`}
+              data-testid="app-version"
+            >
+              {versionLabel}
+            </span>
           </div>
         </div>
       </div>

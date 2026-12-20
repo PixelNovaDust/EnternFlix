@@ -79,7 +79,104 @@ const requests = {
       `size=${options.size ?? 20}`,
     ];
 
-    return `persons/search?${params.join("&")}`;
+    return `search/persons?${params.join("&")}`;
+  },
+
+  fetchSearchPersons: (
+    query: string,
+    options: {
+      sort?: string;
+      direction?: "asc" | "desc";
+      page?: number;
+      size?: number;
+      category?: string;
+      specialty?: string;
+    } = {},
+  ) => {
+    const params: string[] = [];
+    const trimmed = query.trim();
+    if (trimmed) params.push(`q=${encQuery(trimmed)}`);
+    if (options.category) params.push(`category=${encQuery(options.category)}`);
+    if (options.specialty) params.push(`specialty=${encQuery(options.specialty)}`);
+    if (options.sort) params.push(`sort=${encQuery(options.sort)}`);
+    if (options.direction) params.push(`direction=${encQuery(options.direction)}`);
+    params.push(`page=${options.page ?? 1}`);
+    params.push(`size=${options.size ?? 20}`);
+    return `search/persons?${params.join("&")}`;
+  },
+
+  fetchSearchContents: (
+    options: {
+      q?: string;
+      genre?: string;
+      taxonomy?: string;
+      studio?: string;
+      person?: string;
+      contentType?: string;
+      sort?: string;
+      direction?: "asc" | "desc";
+      page?: number;
+      size?: number;
+    } = {},
+  ) => {
+    const params: string[] = [];
+    if (options.q?.trim()) params.push(`q=${encQuery(options.q.trim())}`);
+    if (options.genre) params.push(`genre=${encQuery(options.genre)}`);
+    if (options.taxonomy) params.push(`taxonomy=${encQuery(options.taxonomy)}`);
+    if (options.studio) params.push(`studio=${encQuery(options.studio)}`);
+    if (options.person) params.push(`person=${encQuery(options.person)}`);
+    if (options.contentType) {
+      params.push(`contentType=${encQuery(options.contentType)}`);
+    }
+    if (options.sort) params.push(`sort=${encQuery(options.sort)}`);
+    if (options.direction) params.push(`direction=${encQuery(options.direction)}`);
+    params.push(`page=${options.page ?? 1}`);
+    params.push(`size=${options.size ?? 20}`);
+    return `search/contents?${params.join("&")}`;
+  },
+
+  fetchGlobalSearch: (
+    options: {
+      q?: string;
+      category?: string;
+      specialty?: string;
+      genre?: string;
+      taxonomy?: string;
+      studio?: string;
+      person?: string;
+      contentType?: string;
+      sort?: string;
+      direction?: "asc" | "desc";
+      page?: number;
+      size?: number;
+    } = {},
+  ) => {
+    const params: string[] = [];
+    if (options.q?.trim()) params.push(`q=${encQuery(options.q.trim())}`);
+    if (options.category) params.push(`category=${encQuery(options.category)}`);
+    if (options.specialty) params.push(`specialty=${encQuery(options.specialty)}`);
+    if (options.genre) params.push(`genre=${encQuery(options.genre)}`);
+    if (options.taxonomy) params.push(`taxonomy=${encQuery(options.taxonomy)}`);
+    if (options.studio) params.push(`studio=${encQuery(options.studio)}`);
+    if (options.person) params.push(`person=${encQuery(options.person)}`);
+    if (options.contentType) {
+      params.push(`contentType=${encQuery(options.contentType)}`);
+    }
+    if (options.sort) params.push(`sort=${encQuery(options.sort)}`);
+    if (options.direction) params.push(`direction=${encQuery(options.direction)}`);
+    params.push(`page=${options.page ?? 1}`);
+    params.push(`size=${options.size ?? 20}`);
+    return `search?${params.join("&")}`;
+  },
+
+  fetchSearchSuggest: (
+    q: string,
+    options?: { scope?: "all" | "person" | "persons" | "content" | "contents"; limit?: number },
+  ) => {
+    const params = [`q=${encQuery(q.trim())}`];
+    if (options?.scope) params.push(`scope=${encQuery(options.scope)}`);
+    if (options?.limit != null) params.push(`limit=${options.limit}`);
+    return `search/suggest?${params.join("&")}`;
   },
 
   fetchPersonById: (id: string | number) => `persons/${encPath(id)}`,
@@ -88,29 +185,6 @@ const requests = {
     `social-platforms/${encPath(id)}`,
 
   fetchTaxonomies: () => "taxonomies",
-
-  fetchSearch: (
-    query: string,
-    options?: {
-      in?: "all" | "movie" | "tv" | "people";
-      sort?: string;
-      contentPage?: number;
-      contentPageSize?: number;
-    },
-  ) => {
-    const params = [
-      `query=${encQuery(query)}`,
-      `in=${encQuery(options?.in ?? "all")}`,
-      `sort=${encQuery(options?.sort ?? "recent")}`,
-    ];
-
-    if (options?.contentPage !== undefined)
-      params.push(`contentPage=${options.contentPage}`);
-    if (options?.contentPageSize !== undefined)
-      params.push(`contentPageSize=${options.contentPageSize}`);
-
-    return `c/search?${params.join("&")}`;
-  },
 
   fetchPlayback: (
     contentType: WatchRouteScope | string,

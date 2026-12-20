@@ -64,7 +64,10 @@ Base URL: `NEXT_PUBLIC_CUSTOM_API_URL` (e.g. `http://localhost:8080/api/v1/publi
 | `fetchPersonById(id)`                      | GET    | `persons/{id}`                                                         | `usePerson` (cast dialog)                  |
 | `fetchSocialPlatformById(id)`              | GET    | `social-platforms/{id}`                                                | `useSocialPlatform`                        |
 | `fetchTaxonomies()`                        | GET    | `taxonomies`                                                           | `useTaxonomies` (Browse menu, taxonomy pages) |
-| `fetchSearch(query, options)`              | GET    | `c/search?query=&in=&sort=[&contentPage][&contentPageSize]`            | `useSearch` — **no public gateway route yet** |
+| `fetchGlobalSearch(options)`               | GET    | `search?q=&page=&size=&sort=&…`                                        | `useGlobalSearch`                            |
+| `fetchPersonsSearch` / `fetchSearchPersons`| GET    | `search/persons?…`                                                       | Pornstars search / `usePersonsSearch`      |
+| `fetchSearchContents(options)`             | GET    | `search/contents?…`                                                    | Faceted title browse                        |
+| `fetchSearchSuggest(q, options)`           | GET    | `search/suggest?q=&scope=&limit=`                                      | Typeahead (future)                          |
 | `fetchPlayback(contentType, id, season?, episode?)` | GET | `c/play/{contentType}/{id}[?season&episode]`                     | `usePlayback` — **no public gateway route yet** |
 
 Refer to `src/lib/api/request.ts` for exact param signatures.

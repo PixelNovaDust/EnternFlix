@@ -42,7 +42,7 @@ Record **LCP**, **TBT**, and **JS bytes**. Compare before/after changes on the s
 | Watch title | SSR passes `initialPlaybackInfo` — no duplicate `useTitle` when overlay info is already known |
 | Images | `RemoteImage` uses `next/image` resize/WebP when host matches `remotePatterns` (`isNextImageOptimizable`); one hero `fetchPriority="high"`; `BannerHeroSkeleton` while loading |
 | SSR | `prefetchContentPage` (banner + discover rows by default); `prefetchPersonsBrowseList` on `/browse/pornstars`; `prefetchTaxonomies` on taxonomy pages |
-| API errors | `CriticalApiErrorGate` listens only to critical query cache events (banner/discover/playback); skips search, title, infinite discover |
+| API errors | Row/banner/watch UI handle failures inline; full-screen `error.tsx` / `not-found.tsx` only for route errors |
 | HLS ladder | Before play, `refinePlaybackLadder` probes variant playlists; partial CDN ladders use `/api/media/hls-master` or a single-variant URL |
 | Watch ABR | hls.js `startLevel: -1` + bandwidth test; API `defaultQuality` caps max rung only (`autoLevelCapping`), not initial load |
 | Watch quality | Control bar **Auto** / manual rung from `video.qualities[]` → `hls.currentLevel` |

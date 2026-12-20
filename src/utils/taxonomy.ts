@@ -1,7 +1,9 @@
 import {
+  BROWSE_SCOPE_TO_BANNER,
   playbackScopeToMediaPathFolder,
   type WatchRouteScope,
 } from "@/constants/contentTypes";
+import type { GlobalSearchFilterParams } from "@/types/search";
 import type { TaxonomySection, TaxonomyType } from "@/types/taxonomy";
 import { TAXONOMY_TYPES } from "@/types/taxonomy";
 import { toSlug } from "@/utils/slug";
@@ -65,6 +67,28 @@ export function matchesTaxonomyValue(
     const nameSlug = value.name ? toSlug(value.name) : "";
     return idSlug === slug || nameSlug === slug;
   });
+}
+
+/** OpenSearch filters for `/movies|tv|scenes/{type}/{slug}` collection pages. */
+export function taxonomyPageSearchFilters(
+  section: TaxonomySection,
+  taxonomyType: TaxonomyType,
+  taxonomySlug: string,
+): GlobalSearchFilterParams {
+  const contentType = BROWSE_SCOPE_TO_BANNER[contentTypeFromSection(section)];
+
+  switch (taxonomyType) {
+    case "genres":
+      return { genre: taxonomySlug, contentType };
+    case "tags":
+      return { taxonomy: taxonomySlug, contentType };
+    case "categories":
+      return { category: taxonomySlug, contentType };
+    case "specialties":
+      return { specialty: taxonomySlug, contentType };
+    default:
+      return { contentType };
+  }
 }
 
 export function resolveTaxonomyLabel(

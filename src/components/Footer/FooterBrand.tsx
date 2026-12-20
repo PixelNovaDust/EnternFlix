@@ -15,11 +15,11 @@ export default function FooterBrand() {
       />
       <div className="flex items-center space-x-4">
         <Link
-          href="https://x.com/xanderbilla"
+          href="https://x.com/externflix"
           className="hover:text-white transition"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="X (Twitter)"
+          aria-label="X (EnternFlix)"
         >
           <span
             className="block h-5 w-5 bg-current [mask:url('/x.svg')_center/contain_no-repeat] [-webkit-mask:url('/x.svg')_center/contain_no-repeat]"
@@ -27,22 +27,13 @@ export default function FooterBrand() {
           />
         </Link>
         <Link
-          href="https://instagram.com/xander_billa"
+          href="https://instagram.com/externflix"
           className="hover:text-white transition"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label="Instagram"
+          aria-label="Instagram (EnternFlix)"
         >
           <Icon name="instagram" size={20} />
-        </Link>
-        <Link
-          href="https://github.com/xanderbilla/EnternFlix"
-          className="hover:text-white transition"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="GitHub"
-        >
-          <Icon name="github" size={20} />
         </Link>
       </div>
     </div>

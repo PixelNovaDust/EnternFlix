@@ -43,10 +43,10 @@ export interface DialogBannerProps {
   detailLoading?: boolean;
   onClose: () => void;
   onExploreClick?: (
-    query: string,
-    title: string,
+    slugOrId: string,
+    label: string,
     isCast?: boolean,
-    taxonomyType?: "genres" | "tags" | "categories" | "specialties",
+    kind?: import("@/types/search").MetadataExploreKind,
   ) => void;
   /** Swap to another title in-place (stack stays one info layer). */
   onTitleSelect?: (titleId: string) => void;
@@ -90,10 +90,10 @@ export interface DialogAboutSectionProps {
   originCountry?: string[];
   originalLanguage?: string;
   onExploreClick?: (
-    query: string,
-    title: string,
+    slugOrId: string,
+    label: string,
     isCast?: boolean,
-    taxonomyType?: "genres" | "tags" | "categories" | "specialties",
+    kind?: import("@/types/search").MetadataExploreKind,
   ) => void;
   movieData?: import("./movie").Movie;
   detailLoading?: boolean;

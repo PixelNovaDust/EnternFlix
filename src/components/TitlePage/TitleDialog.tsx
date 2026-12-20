@@ -3,16 +3,16 @@
 import React, { useEffect, useCallback } from "react";
 import { useTitle } from "@/hooks/api/useTitle";
 import { isTitleDetailReady } from "@/lib/query/seedTitleCache";
-import { useRouter } from "next/navigation";
 import DialogBanner from "./DialogBanner";
 import InfoDialog from "@/components/Dialogs/InfoDialog";
 import { TitleDialogProps } from "@/types/components";
 import { siteConfig } from "@/config/site";
 import { toast } from "sonner";
 import { findPersonByName } from "@/services/content/personLookup";
-import { sbpTypeToBrowseSlug } from "@/constants/contentTypes";
-import { buildTaxonomyPath, sectionFromContentType } from "@/utils/taxonomy";
-import type { TaxonomyType } from "@/types/taxonomy";
+import { useDialogActions } from "@/hooks/ui/useDialogManager";
+import { globalSearchFiltersForMetadata } from "@/utils/metadataExploreFilters";
+import type { MetadataExploreKind } from "@/types/search";
+import { getImageUrl } from "@/utils/movieHelpers";
 import {
   TitleDialogBodySkeleton,
   TitleDialogHeroSkeleton,
@@ -40,7 +40,7 @@ export default function TitleDialog({
   onOpenCastDialog,
 }: TitleDialogProps) {
   const { data, error, isPending } = useTitle(titleId, isOpen);
-  const router = useRouter();
+  const { openSearchExploreDialog } = useDialogActions();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -58,33 +58,34 @@ export default function TitleDialog({
 
   const handleExploreClick = useCallback(
     (
-      idOrName: string,
-      title: string,
+      slugOrId: string,
+      label: string,
       isCast?: boolean,
-      taxonomyType: TaxonomyType = "genres",
+      kind: MetadataExploreKind = "genres",
     ) => {
-      if (isCast && onOpenCastDialog) {
-        findPersonByName(title)
+      if (isCast) {
+        if (!onOpenCastDialog) return;
+        void findPersonByName(label)
           .then((person) => {
             if (!person) {
-              toast.info(`No profile found for ${title}.`);
+              toast.info(`No profile found for ${label}.`);
               return;
             }
-            onOpenCastDialog(person.id, person.name, undefined, 10001);
+            onOpenCastDialog(
+              person.id,
+              person.name,
+              getImageUrl(person.profile ?? null) || undefined,
+              10001,
+            );
           })
-          .catch(() => toast.error(`Unable to open ${title}.`));
+          .catch(() => toast.error(`Unable to open ${label}.`));
         return;
       }
 
-      const contentType = data?.content?.contentType;
-      const section = contentType
-        ? sectionFromContentType(sbpTypeToBrowseSlug(contentType))
-        : "movies";
-
-      router.push(buildTaxonomyPath(section, taxonomyType, title || idOrName));
-      onClose();
+      const filters = globalSearchFiltersForMetadata(label, kind, slugOrId);
+      openSearchExploreDialog(label, filters, { stack: true, zIndex: 10001 });
     },
-    [onOpenCastDialog, router, onClose, data?.content?.contentType],
+    [onOpenCastDialog, openSearchExploreDialog],
   );
 
   return (

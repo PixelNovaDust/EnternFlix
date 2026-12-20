@@ -34,6 +34,13 @@ import type { PersonDetailData } from "@/services/content/personContent";
 import { DynamicDialogRenderer as DialogRenderer } from "@/utils/dynamicImports";
 import type { Movie } from "@/types/movie";
 import type { DialogState } from "@/hooks/ui/useDialogManager";
+import type { GlobalSearchFilterParams } from "@/types/search";
+import {
+  EXPLORE_QUERY_KEY,
+  exploreDeepLinkMatchesStack,
+  parseExploreDialogQuery,
+  serializeExploreDialogToQuery,
+} from "@/lib/dialog/exploreDialogUrl";
 
 export interface OpenInfoDialogOptions {
   seedMovie?: Movie;
@@ -58,6 +65,11 @@ export interface DialogManagerValue {
     discoverContent?: string,
     isPaginationEnabled?: boolean,
   ) => void;
+  openSearchExploreDialog: (
+    title: string,
+    filters: GlobalSearchFilterParams,
+    options?: { stack?: boolean; zIndex?: number },
+  ) => void;
   openInfoDialog: (
     titleId: string,
     zIndex?: number,
@@ -79,6 +91,7 @@ export interface DialogManagerValue {
 export type DialogActionsValue = Pick<
   DialogManagerValue,
   | "openExploreDialog"
+  | "openSearchExploreDialog"
   | "openInfoDialog"
   | "openCastDialog"
   | "replaceDialog"
@@ -107,10 +120,13 @@ const emptyDialogState: DialogState = {
 let lastConsumedTitleDeepLink: string | null = null;
 /** Last `pathname` + `cast` query consumed for deep-link open. */
 let lastConsumedCastDeepLink: string | null = null;
+/** Last `pathname` + `explore` query consumed for deep-link open. */
+let lastConsumedExploreDeepLink: string | null = null;
 
 export function resetDialogRestorationGuard(): void {
   lastConsumedTitleDeepLink = null;
   lastConsumedCastDeepLink = null;
+  lastConsumedExploreDeepLink = null;
 }
 
 function useDialogManagerState(): DialogManagerValue {
@@ -132,18 +148,27 @@ function useDialogManagerState(): DialogManagerValue {
   const searchParams = useSearchParams();
   const pathname = usePathname();
 
-  const syncDialogQueryParam = useCallback(
-    (param: "title" | "cast" | null, value?: string) => {
+  const syncDialogQueryParams = useCallback(
+    (
+      top:
+        | { kind: "title"; value: string }
+        | { kind: "cast"; value: string }
+        | { kind: "explore"; value: string }
+        | { kind: "none" },
+    ) => {
       if (typeof window === "undefined") return;
 
       const url = new URL(window.location.href);
       url.searchParams.delete("title");
       url.searchParams.delete("cast");
+      url.searchParams.delete(EXPLORE_QUERY_KEY);
 
-      if (param === "title" && value) {
-        url.searchParams.set("title", value);
-      } else if (param === "cast" && value) {
-        url.searchParams.set("cast", value);
+      if (top.kind === "title") {
+        url.searchParams.set("title", top.value);
+      } else if (top.kind === "cast") {
+        url.searchParams.set("cast", top.value);
+      } else if (top.kind === "explore") {
+        url.searchParams.set(EXPLORE_QUERY_KEY, top.value);
       }
 
       const nextUrl = `${url.pathname}${url.search}${url.hash}`;
@@ -156,7 +181,7 @@ function useDialogManagerState(): DialogManagerValue {
 
   useEffect(() => {
     if (dialogStack.length === 0) {
-      syncDialogQueryParam(null);
+      syncDialogQueryParams({ kind: "none" });
       return;
     }
 
@@ -166,17 +191,25 @@ function useDialogManagerState(): DialogManagerValue {
     }
 
     if (topDialog.type === "info" && topDialog.titleId) {
-      syncDialogQueryParam("title", topDialog.titleId);
+      syncDialogQueryParams({ kind: "title", value: topDialog.titleId });
       return;
     }
 
     if (topDialog.type === "cast" && topDialog.castId) {
-      syncDialogQueryParam("cast", topDialog.castId);
+      syncDialogQueryParams({ kind: "cast", value: topDialog.castId });
       return;
     }
 
-    syncDialogQueryParam(null);
-  }, [dialogStack, syncDialogQueryParam]);
+    if (topDialog.type === "explore") {
+      const exploreParam = serializeExploreDialogToQuery(topDialog);
+      if (exploreParam) {
+        syncDialogQueryParams({ kind: "explore", value: exploreParam });
+        return;
+      }
+    }
+
+    syncDialogQueryParams({ kind: "none" });
+  }, [dialogStack, syncDialogQueryParams]);
 
   const openExploreDialog = useCallback(
     (
@@ -206,6 +239,59 @@ function useDialogManagerState(): DialogManagerValue {
   const finishTransition = useCallback(() => {
     setIsTransitioning(false);
   }, []);
+
+  const pushExploreLayer = useCallback(
+    (layer: DialogState) => {
+      if (dialogStack.length > 0) {
+        setIsTransitioning(true);
+
+        setDialogStack((prev) => {
+          const updated = [...prev];
+          if (updated.length > 0) {
+            updated[updated.length - 1] = {
+              ...updated[updated.length - 1],
+              isOpen: false,
+            };
+          }
+          return updated;
+        });
+
+        setTimeout(() => {
+          setDialogStack((prev) => [...prev, layer]);
+          finishTransition();
+        }, DIALOG_STACK_PUSH_MS);
+      } else {
+        setDialogStack([layer]);
+      }
+    },
+    [dialogStack.length, finishTransition],
+  );
+
+  const openSearchExploreDialog = useCallback(
+    (
+      title: string,
+      filters: GlobalSearchFilterParams,
+      options?: { stack?: boolean; zIndex?: number },
+    ) => {
+      const exploreLayer: DialogState = {
+        type: "explore",
+        isOpen: true,
+        title,
+        movies: [],
+        searchFilters: filters,
+        isPaginationEnabled: true,
+        zIndex: options?.zIndex ?? 10001,
+      };
+
+      if (options?.stack) {
+        pushExploreLayer(exploreLayer);
+        return;
+      }
+
+      setDialogStack([exploreLayer]);
+    },
+    [pushExploreLayer],
+  );
 
   useEffect(() => {
     if (isTransitioning) return;
@@ -473,6 +559,10 @@ function useDialogManagerState(): DialogManagerValue {
   openInfoDialogRef.current = openInfoDialog;
   const openCastDialogRef = useRef(openCastDialog);
   openCastDialogRef.current = openCastDialog;
+  const openExploreDialogRef = useRef(openExploreDialog);
+  openExploreDialogRef.current = openExploreDialog;
+  const openSearchExploreDialogRef = useRef(openSearchExploreDialog);
+  openSearchExploreDialogRef.current = openSearchExploreDialog;
 
   useEffect(() => {
     if (pathname === "/watch") {
@@ -516,6 +606,49 @@ function useDialogManagerState(): DialogManagerValue {
     openCastDialogRef.current(castParam, castName, undefined, 10001);
   }, [searchParams, pathname, dialogStack, queryClient]);
 
+  useEffect(() => {
+    if (pathname === "/watch") return;
+
+    const titleParam = searchParams.get("title");
+    const castParam = searchParams.get("cast");
+    if (titleParam || castParam) return;
+
+    const exploreParam = searchParams.get(EXPLORE_QUERY_KEY);
+    if (!exploreParam) return;
+
+    const top = dialogStack[dialogStack.length - 1];
+    if (exploreDeepLinkMatchesStack(exploreParam, top)) {
+      lastConsumedExploreDeepLink = `${pathname}?${EXPLORE_QUERY_KEY}=${exploreParam}`;
+      return;
+    }
+
+    const deepLinkKey = `${pathname}?${EXPLORE_QUERY_KEY}=${exploreParam}`;
+    if (lastConsumedExploreDeepLink === deepLinkKey) return;
+    lastConsumedExploreDeepLink = deepLinkKey;
+
+    const parsed = parseExploreDialogQuery(exploreParam);
+    if (!parsed) return;
+
+    if (parsed.searchFilters) {
+      openSearchExploreDialogRef.current(parsed.title, parsed.searchFilters);
+      return;
+    }
+
+    if (parsed.isPaginationEnabled && parsed.discoverType) {
+      openExploreDialogRef.current(
+        parsed.title,
+        [],
+        undefined,
+        parsed.discoverType,
+        parsed.discoverContent ?? "all",
+        true,
+      );
+      return;
+    }
+
+    openExploreDialogRef.current(parsed.title, []);
+  }, [searchParams, pathname, dialogStack]);
+
   const dismissAllDialogs = useCallback(() => {
     transitionQueueRef.current.clear();
     inFlightDialogOpenRef.current = null;
@@ -529,6 +662,7 @@ function useDialogManagerState(): DialogManagerValue {
     hasBackNavigation,
     isTransitioning,
     openExploreDialog,
+    openSearchExploreDialog,
     openInfoDialog,
     openCastDialog,
     replaceDialog,
@@ -550,6 +684,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     hasBackNavigation,
     isTransitioning,
     openExploreDialog,
+    openSearchExploreDialog,
     openInfoDialog,
     openCastDialog,
     replaceDialog,
@@ -561,6 +696,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   const actionsValue = useMemo<DialogActionsValue>(
     () => ({
       openExploreDialog,
+      openSearchExploreDialog,
       openInfoDialog,
       openCastDialog,
       replaceDialog,
@@ -570,6 +706,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     }),
     [
       openExploreDialog,
+      openSearchExploreDialog,
       openInfoDialog,
       openCastDialog,
       replaceDialog,

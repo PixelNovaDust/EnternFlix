@@ -27,18 +27,18 @@ function PageLayoutContent({
         <div
           className={
             showBanner
-              ? "relative -mt-24 sm:-mt-32 md:-mt-40 lg:-mt-48 z-10 pb-4 space-y-6 min-w-0 pointer-events-none [&>*]:pointer-events-auto"
+              ? "relative -mt-24 sm:-mt-32 md:-mt-40 lg:-mt-48 z-10 pb-12 sm:pb-16 md:pb-20 space-y-6 min-w-0 pointer-events-none [&>*]:pointer-events-auto"
               : isContentReady
                 ? reserveTopPaddingWhenNoBanner
-                  ? "pt-24 pb-4 space-y-6"
-                  : "pb-4 space-y-6"
-                : "pb-4 space-y-6"
+                  ? "pt-24 pb-12 sm:pb-16 md:pb-20 space-y-6"
+                  : "pb-12 sm:pb-16 md:pb-20 space-y-6"
+                : "pb-12 sm:pb-16 md:pb-20 space-y-6"
           }
         >
           {children}
         </div>
       ) : (
-        <div className="pt-24 pb-4">{gridContent || children}</div>
+        <div className="pt-24 pb-12 sm:pb-16 md:pb-20">{gridContent || children}</div>
       )}
     </main>
   );

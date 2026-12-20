@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger/logger";
 
 export default function Error({
   error,
+  reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
@@ -22,6 +23,7 @@ export default function Error({
       mode="error"
       statusCode={statusCode}
       onRetry={() => window.location.reload()}
+      onBeforeNavigate={() => reset()}
     />
   );
 }

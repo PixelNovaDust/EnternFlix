@@ -9,6 +9,9 @@ import { isPersonDetailReady } from "@/services/content/personContent";
 import { getImageUrl } from "@/utils/movieHelpers";
 import { useMemo, useEffect } from "react";
 import { siteConfig } from "@/config/site";
+import { useDialogActions } from "@/hooks/ui/useDialogManager";
+import { globalSearchFiltersForMetadata } from "@/utils/metadataExploreFilters";
+import type { MetadataExploreKind } from "@/types/search";
 
 export default function CastDialog({
   isOpen,
@@ -19,6 +22,7 @@ export default function CastDialog({
   backdropUrl,
   zIndex = 10000,
 }: CastDialogProps) {
+  const { openSearchExploreDialog } = useDialogActions();
   const { data: personData, isFetching } = usePerson(castId, isOpen);
   const detailLoading =
     Boolean(personData?.seededFromList) ||
@@ -37,6 +41,15 @@ export default function CastDialog({
       document.title = originalTitle;
     };
   }, [isOpen, castName]);
+
+  const handleMetadataExplore = (
+    label: string,
+    kind: MetadataExploreKind,
+    slugHint?: string,
+  ) => {
+    const filters = globalSearchFiltersForMetadata(label, kind, slugHint);
+    openSearchExploreDialog(label, filters, { stack: true, zIndex: 10002 });
+  };
 
   const displayBackdrop = useMemo(() => {
     if (personData?.backdrop) {
@@ -76,6 +89,7 @@ export default function CastDialog({
             castName={castName}
             personData={personData}
             detailLoading={detailLoading}
+            onMetadataExplore={handleMetadataExplore}
           />
         </div>
       )}

@@ -5,13 +5,7 @@ import {
 } from "@tanstack/react-query";
 import customAxios from "@/lib/api/customAxios";
 import requests from "@/lib/api/request";
-import type {
-  Movie,
-  SearchResponse,
-  SearchResponseData,
-  PersonsSearchPage,
-  ContentBanner,
-} from "@/types/movie";
+import type { Movie, PersonsSearchPage, ContentBanner } from "@/types/movie";
 import type { PaginatedResponse, PaginationMeta } from "@/types/api";
 import type { ApiResponse } from "@/types/api";
 import { STALE_TIMES } from "@/constants/common";
@@ -54,50 +48,8 @@ function readPaginationMeta(
   };
 }
 
-function emptySearchResponse(page: number): SearchResponseData {
-  return {
-    content: {
-      results: [],
-      count: 0,
-      page,
-      pageSize: 20,
-    },
-    warnings: [],
-  };
-}
-
-export const useSearch = (
-  query: string,
-  scope: "all" | "movie" | "tv" | "people" = "all",
-  sort: string = "recent",
-  enabled: boolean = true,
-) =>
-  useInfiniteQuery<SearchResponseData, Error>({
-    queryKey: queryKeys.search(query, scope, sort),
-    queryFn: async ({ pageParam = 1 }) => {
-      const { data } = await customAxios.get<SearchResponse>(
-        requests.fetchSearch(query, {
-          in: scope,
-          sort,
-          contentPage: Number(pageParam),
-          contentPageSize: 20,
-        }),
-      );
-      return data.data ?? emptySearchResponse(Number(pageParam));
-    },
-    initialPageParam: 1,
-    getNextPageParam: (lastPage) => {
-      const totalPages = Math.ceil(
-        lastPage.content.count / Math.max(lastPage.content.pageSize, 1),
-      );
-      return lastPage.content.page < totalPages
-        ? lastPage.content.page + 1
-        : undefined;
-    },
-
-    placeholderData: keepPreviousData,
-    enabled: enabled && !!query && query.length > 2,
-  });
+/** @deprecated Prefer `useGlobalSearch` — wired to `GET search` (OpenSearch). */
+export { useGlobalSearch as useSearch, isGlobalSearchQueryEnabled } from "@/hooks/api/useGlobalSearch";
 
 export const usePersonsSearch = (
   query: string,

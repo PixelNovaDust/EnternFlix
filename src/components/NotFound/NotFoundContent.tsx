@@ -11,17 +11,18 @@ interface NotFoundContentProps {
   mode?: "not-found" | "error";
   statusCode?: number;
   onRetry?: () => void;
+  /** e.g. Next.js error boundary `reset()` before client navigation. */
+  onBeforeNavigate?: (href: string) => void;
 }
 
 export default function NotFoundContent({
   mode = "not-found",
   statusCode,
   onRetry,
+  onBeforeNavigate,
 }: NotFoundContentProps) {
   const router = useRouter();
-  const { data: trendingData } = useDiscover("recent", "all", {
-    enabled: mode !== "error",
-  });
+  const { data: trendingData } = useDiscover("recent", "all");
 
   const backdrop = useMemo<string | null>(() => {
     const results = trendingData?.results;
@@ -44,6 +45,11 @@ export default function NotFoundContent({
   const descriptionText = isErrorMode
     ? "Something unexpected happened. Please try again, or discover thousands of movies, TV shows, and anime in our collection."
     : "The page you're looking for doesn't exist or has been moved. Discover thousands of movies, TV shows, and anime in our collection.";
+
+  const navigate = (href: string) => {
+    onBeforeNavigate?.(href);
+    router.push(href);
+  };
 
   return (
     <div className="relative h-screen w-full">
@@ -68,7 +74,7 @@ export default function NotFoundContent({
           </h2>
 
           <div className="flex gap-2 sm:gap-3 md:gap-4 font-light text-zinc-400 text-xs sm:text-sm md:text-base lg:text-lg mt-2 md:mt-4 drop-shadow-xl">
-            <p>Error</p>
+            {isErrorMode ? <p>Error</p> : <p>Page</p>}
             <p className="border border-zinc-400 px-1 md:px-2">{statusBadge}</p>
           </div>
 
@@ -91,7 +97,7 @@ export default function NotFoundContent({
               variant="primary"
               icon="home"
               label="Go Home"
-              onClick={() => router.push("/browse")}
+              onClick={() => navigate("/browse")}
               className="py-1.5 sm:py-2 md:py-2.5 lg:py-3 px-3 sm:px-4 md:px-6 text-xs sm:text-sm md:text-base lg:text-lg w-auto"
             />
 
@@ -99,7 +105,7 @@ export default function NotFoundContent({
               variant="secondary"
               icon="info"
               label="Browse Pornstars"
-              onClick={() => router.push("/browse/pornstars")}
+              onClick={() => navigate("/browse/pornstars")}
               className="py-1.5 sm:py-2 md:py-2.5 lg:py-3 px-3 sm:px-4 md:px-6 text-xs sm:text-sm md:text-base lg:text-lg w-auto"
             />
           </div>

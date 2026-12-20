@@ -8,7 +8,7 @@ import { useNavbar } from "@/hooks/ui/useNavbar";
 import { NavbarProps } from "@/types/navbar";
 import { DESKTOP_NAV_LINKS } from "@/constants/navbar";
 import AppLink from "@/components/UI/AppLink";
-import NavbarSearchIcon from "@/components/Navbar/NavbarSearchIcon";
+import NavbarSearch from "@/components/Navbar/NavbarSearch";
 import { useDialogBodyScroll } from "@/hooks/ui/useDialogBodyScroll";
 
 const Navbar = ({ classname = "" }: NavbarProps) => {
@@ -54,6 +54,8 @@ const Navbar = ({ classname = "" }: NavbarProps) => {
             width={150}
             src="/logo.png"
             alt="EnternFlix"
+            priority
+            loading="eager"
             className="cursor-pointer h-8 md:h-10 w-auto object-contain hover:opacity-90 transition"
           />
         </AppLink>
@@ -73,7 +75,7 @@ const Navbar = ({ classname = "" }: NavbarProps) => {
 
         {isMounted && (
           <div className="flex flex-row ml-auto gap-2 md:gap-4 items-center">
-            <NavbarSearchIcon />
+            <NavbarSearch />
             <button
               type="button"
               className="md:hidden flex flex-col justify-center items-center w-6 h-6 gap-0 focus:outline-none"

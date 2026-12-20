@@ -36,7 +36,14 @@ function PersonCardSkeleton() {
 export const PERSON_ROW_GRID_CLASS =
   "grid w-full grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-x-2 gap-y-3 sm:gap-x-2.5 sm:gap-y-3.5 md:gap-x-3 md:gap-y-4 lg:gap-4";
 
+export const PERSON_ROW_GRID_COMPACT_CLASS =
+  "grid w-full grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-x-1 gap-y-3.5 sm:gap-x-1.5 sm:gap-y-4 md:gap-y-5";
+
 export const PERSON_GRID_LAYOUT_CLASS = `w-full max-w-[2400px] mx-auto ${PERSON_ROW_GRID_CLASS}`;
+
+function personGridLayoutClass(rowGridClass: string) {
+  return `w-full max-w-[2400px] mx-auto ${rowGridClass}`;
+}
 
 const SKELETON_COUNT = 14;
 
@@ -69,9 +76,11 @@ interface PersonGridProps {
   isFetchingNextPage?: boolean;
   eagerLoadCount?: number;
   virtualize?: boolean;
+  /** Override row grid density (e.g. `PERSON_ROW_GRID_COMPACT_CLASS` on search). */
+  gridClassName?: string;
 }
 
-const PersonCard = memo(function PersonCard({
+export const PersonCard = memo(function PersonCard({
   person,
   index,
   eagerLoadCount,
@@ -137,7 +146,10 @@ export default function PersonGrid({
   isFetchingNextPage = false,
   eagerLoadCount = 8,
   virtualize = false,
+  gridClassName,
 }: PersonGridProps) {
+  const rowGridClass = gridClassName ?? PERSON_ROW_GRID_CLASS;
+  const layoutClass = personGridLayoutClass(rowGridClass);
   const { warmPerson, cancelWarm } = usePrefetchPersonDetail();
   const isSmallViewport = useSmallViewport();
   const columnCount = useEffectiveGridColumns("person");
@@ -175,7 +187,7 @@ export default function PersonGrid({
   if (isLoading && people.length === 0) {
     return (
       <div
-        className={PERSON_GRID_LAYOUT_CLASS}
+        className={layoutClass}
         role="status"
         aria-live="polite"
         aria-label="Loading pornstars"
@@ -211,13 +223,13 @@ export default function PersonGrid({
               items={people}
               columnPreset="person"
               aspectRatio={2 / 3}
-              gridClassName={PERSON_ROW_GRID_CLASS}
+              gridClassName={rowGridClass}
               renderRow={renderPersonRow}
             />
           </div>
         ) : (
           <div
-            className={PERSON_GRID_LAYOUT_CLASS}
+            className={layoutClass}
             aria-busy={isFetchingNextPage}
           >
             {people.map((person, index) => (
@@ -242,7 +254,7 @@ export default function PersonGrid({
         )}
         {useVirtual && isFetchingNextPage ? (
           <div
-            className={PERSON_GRID_LAYOUT_CLASS}
+            className={layoutClass}
             role="status"
             aria-live="polite"
             aria-label="Loading more performers"

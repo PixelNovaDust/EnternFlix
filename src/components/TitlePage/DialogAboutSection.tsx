@@ -123,10 +123,17 @@ export default function DialogAboutSection({
               {productionCompanies.slice(0, 2).map((company, index) => (
                 <span key={`${company.id}-${index}`}>
                   <button
+                    type="button"
                     onClick={() =>
-                      onExploreClick?.(company.id, company.name, false)
+                      onExploreClick?.(
+                        company.id,
+                        company.name,
+                        false,
+                        "studios",
+                      )
                     }
                     className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
+                    aria-label={`Explore titles from ${company.name}`}
                   >
                     {company.name}
                   </button>
@@ -144,10 +151,12 @@ export default function DialogAboutSection({
               {casts.map((cast, index) => (
                 <span key={`${cast.id}-${index}`}>
                   <button
+                    type="button"
                     onClick={() =>
                       onExploreClick?.(cast.id.toString(), cast.name, true)
                     }
                     className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
+                    aria-label={`View profile for ${cast.name}`}
                   >
                     {cast.name}
                   </button>
@@ -165,6 +174,7 @@ export default function DialogAboutSection({
               {genres.map((genre, index) => (
                 <span key={`${genre.id}-${index}`}>
                   <button
+                    type="button"
                     onClick={() =>
                       onExploreClick?.(
                         genre.id.toString(),
@@ -174,6 +184,7 @@ export default function DialogAboutSection({
                       )
                     }
                     className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
+                    aria-label={`Explore titles in genre ${genre.name}`}
                   >
                     {genre.name}
                   </button>
@@ -191,6 +202,7 @@ export default function DialogAboutSection({
               {tags.map((tag, index) => (
                 <span key={`${tag.id}-${index}`}>
                   <button
+                    type="button"
                     onClick={() =>
                       onExploreClick?.(
                         tag.id.toString(),
@@ -200,6 +212,7 @@ export default function DialogAboutSection({
                       )
                     }
                     className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
+                    aria-label={`Explore titles tagged ${tag.name}`}
                   >
                     {tag.name}
                   </button>
@@ -218,19 +231,7 @@ export default function DialogAboutSection({
             <span className="text-white/80">
               {moodTags.map((tag, index) => (
                 <span key={`${tag.id}-${index}`}>
-                  <button
-                    onClick={() =>
-                      onExploreClick?.(
-                        tag.id.toString(),
-                        tag.name,
-                        false,
-                        "tags",
-                      )
-                    }
-                    className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
-                  >
-                    {tag.name}
-                  </button>
+                  {tag.name}
                   {index < moodTags.length - 1 && ", "}
                 </span>
               ))}

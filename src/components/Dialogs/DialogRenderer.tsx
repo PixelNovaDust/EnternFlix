@@ -17,6 +17,13 @@ export default function DialogRenderer({
   onInfoDialogOpen,
   onOpenCastDialog,
 }: DialogRendererProps) {
+  const handlePersonFromExplore = (
+    personId: string,
+    personName: string,
+    profileUrl?: string,
+  ) => {
+    onOpenCastDialog?.(personId, personName, profileUrl, 10002);
+  };
   const topIndex = dialogStack.length - 1;
 
   return (
@@ -39,6 +46,7 @@ export default function DialogRenderer({
           discoverType,
           discoverContent,
           isPaginationEnabled,
+          searchFilters,
         } = dialog;
 
         const isTopDialog = index === topIndex;
@@ -52,12 +60,21 @@ export default function DialogRenderer({
                   isOpen={isOpen}
                   title={title}
                   movies={movies}
-                  onClose={isTopDialog ? onClose : () => {}}
+                  onClose={
+                    isTopDialog
+                      ? hasBackNavigation
+                        ? onBack
+                        : onClose
+                      : () => {}
+                  }
+                  showBackButton={isTopDialog && hasBackNavigation}
                   onMovieClick={onMovieClick}
                   zIndex={(zIndex || 9999) + index}
                   discoverType={discoverType}
                   discoverContent={discoverContent}
                   isPaginationEnabled={isPaginationEnabled}
+                  searchFilters={searchFilters}
+                  onPersonClick={handlePersonFromExplore}
                 />
               </Suspense>
             );

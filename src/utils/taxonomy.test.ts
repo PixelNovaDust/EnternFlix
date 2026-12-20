@@ -7,6 +7,7 @@ import {
   matchesTaxonomyValue,
   resolveTaxonomyLabel,
   sectionFromContentType,
+  taxonomyPageSearchFilters,
 } from "./taxonomy";
 
 describe("taxonomy utils", () => {
@@ -49,5 +50,19 @@ describe("taxonomy utils", () => {
     expect(resolveTaxonomyLabel(undefined, "fan-favorite")).toBe(
       "Fan Favorite",
     );
+  });
+
+  it("builds scoped search filters for taxonomy collection pages", () => {
+    expect(
+      taxonomyPageSearchFilters("movies", "genres", "romance"),
+    ).toEqual({ genre: "romance", contentType: "MOVIE" });
+    expect(taxonomyPageSearchFilters("tv", "genres", "drama")).toEqual({
+      genre: "drama",
+      contentType: "EPISODE",
+    });
+    expect(taxonomyPageSearchFilters("scenes", "tags", "gonzo")).toEqual({
+      taxonomy: "gonzo",
+      contentType: "SCENE",
+    });
   });
 });

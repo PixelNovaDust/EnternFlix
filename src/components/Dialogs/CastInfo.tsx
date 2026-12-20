@@ -10,17 +10,47 @@ import {
   TitleDialogOverviewSkeleton,
 } from "@/components/TitlePage/titleDialogSkeletonParts";
 import { CAST_DIALOG_BODY_CLASS } from "@/components/TitlePage/titleDialogHeroMetrics";
+import type { MetadataExploreKind } from "@/types/search";
+import {
+  omitPornstarLabel,
+  slugForMetadataLabel,
+} from "@/utils/metadataExploreFilters";
 
 interface CastInfoProps {
   castName: string;
   personData?: PersonDetailData;
   detailLoading?: boolean;
+  onMetadataExplore?: (
+    label: string,
+    kind: MetadataExploreKind,
+    slugHint?: string,
+  ) => void;
+}
+
+function metadataButtonProps(
+  label: string,
+  kind: MetadataExploreKind,
+  onMetadataExplore?: CastInfoProps["onMetadataExplore"],
+  slugHint?: string,
+  ariaLabel?: string,
+) {
+  if (!onMetadataExplore) {
+    return { type: "button" as const, className: "" };
+  }
+  return {
+    type: "button" as const,
+    onClick: () => onMetadataExplore(label, kind, slugHint),
+    className:
+      "hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors",
+    "aria-label": ariaLabel ?? `Explore ${label}`,
+  };
 }
 
 function CastInfo({
   castName,
   personData,
   detailLoading = false,
+  onMetadataExplore,
 }: CastInfoProps) {
   const handleScrollToAbout = useMemo(
     () => () => {
@@ -86,6 +116,9 @@ function CastInfo({
   if (!personData) {
     return null;
   }
+
+  const displayRoles = omitPornstarLabel(personData.roles ?? []);
+  const displayTags = omitPornstarLabel(personData.tags ?? []);
 
   const bioPending = detailLoading && !personData.bio?.trim();
   const sidebarEmpty =
@@ -170,11 +203,29 @@ function CastInfo({
                     <div className="text-xs sm:text-sm">
                       <span className="text-gray-400">Known For: </span>
                       <span className="text-white/80">
-                        {personData.career.knownFor.slice(0, 5).join(", ")}
+                        {personData.career.knownFor
+                          .slice(0, 5)
+                          .map((title, index, slice) => (
+                            <span key={title}>
+                              <button
+                                {...metadataButtonProps(
+                                  title,
+                                  "known-for",
+                                  onMetadataExplore,
+                                  slugForMetadataLabel(title),
+                                  `Explore titles matching ${title}`,
+                                )}
+                              >
+                                {title}
+                              </button>
+                              {index < slice.length - 1 && ", "}
+                            </span>
+                          ))}
                         {personData.career.knownFor.length > 5 && (
                           <>
                             {", "}
                             <button
+                              type="button"
                               onClick={handleScrollToAbout}
                               className="italic hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
                             >
@@ -186,23 +237,16 @@ function CastInfo({
                     </div>
                   )}
 
-                {personData.tags && personData.tags.length > 0 && (
+                {displayTags.length > 0 && (
                   <div className="text-xs sm:text-sm">
                     <span className="text-gray-400">Tags: </span>
                     <span className="text-white/80">
-                      {personData.tags.slice(0, 3).map((tag, index) => (
-                        <span key={tag}>
-                          <button className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors">
-                            {tag}
-                          </button>
-                          {index < Math.min(personData.tags!.length, 3) - 1 &&
-                            ", "}
-                        </span>
-                      ))}
-                      {personData.tags.length > 3 && (
+                      {displayTags.slice(0, 3).join(", ")}
+                      {displayTags.length > 3 && (
                         <>
                           {", "}
                           <button
+                            type="button"
                             onClick={handleScrollToAbout}
                             className="italic hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
                           >
@@ -299,11 +343,11 @@ function CastInfo({
                   </div>
                 )}
 
-                {personData.roles && personData.roles.length > 0 && (
+                {displayRoles.length > 0 && (
                   <div className="text-xs sm:text-sm">
                     <span className="text-gray-400">Roles: </span>
                     <span className="text-white/80">
-                      {personData.roles.join(", ")}
+                      {displayRoles.join(", ")}
                     </span>
                   </div>
                 )}
@@ -372,7 +416,15 @@ function CastInfo({
                     <span className="text-white/80">
                       {personData.categories.map((category, index) => (
                         <span key={category}>
-                          <button className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors">
+                          <button
+                            {...metadataButtonProps(
+                              category,
+                              "categories",
+                              onMetadataExplore,
+                              slugForMetadataLabel(category),
+                              `Explore category ${category}`,
+                            )}
+                          >
                             {category}
                           </button>
                           {index < personData.categories!.length - 1 && ", "}
@@ -389,7 +441,15 @@ function CastInfo({
                       <span className="text-white/80">
                         {personData.specialties.map((specialty, index) => (
                           <span key={specialty}>
-                            <button className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors">
+                            <button
+                              {...metadataButtonProps(
+                                specialty,
+                                "specialties",
+                                onMetadataExplore,
+                                slugForMetadataLabel(specialty),
+                                `Explore specialty ${specialty}`,
+                              )}
+                            >
                               {specialty}
                             </button>
                             {index < personData.specialties!.length - 1 && ", "}
@@ -404,7 +464,23 @@ function CastInfo({
                     <div className="text-xs sm:text-sm">
                       <span className="text-gray-400">Known For: </span>
                       <span className="text-white/80">
-                        {personData.career.knownFor.join(", ")}
+                        {personData.career.knownFor.map((title, index) => (
+                          <span key={title}>
+                            <button
+                              {...metadataButtonProps(
+                                title,
+                                "known-for",
+                                onMetadataExplore,
+                                slugForMetadataLabel(title),
+                                `Explore titles matching ${title}`,
+                              )}
+                            >
+                              {title}
+                            </button>
+                            {index < personData.career!.knownFor!.length - 1 &&
+                              ", "}
+                          </span>
+                        ))}
                       </span>
                     </div>
                   )}
@@ -428,19 +504,10 @@ function CastInfo({
                     </div>
                   )}
 
-                {personData.tags && personData.tags.length > 0 && (
+                {displayTags.length > 0 && (
                   <div className="text-xs sm:text-sm">
                     <span className="text-gray-400">Tags: </span>
-                    <span className="text-white/80">
-                      {personData.tags.map((tag, index) => (
-                        <span key={tag}>
-                          <button className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors">
-                            {tag}
-                          </button>
-                          {index < personData.tags!.length - 1 && ", "}
-                        </span>
-                      ))}
-                    </span>
+                    <span className="text-white/80">{displayTags.join(", ")}</span>
                   </div>
                 )}
                   </>

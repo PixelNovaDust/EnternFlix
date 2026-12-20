@@ -75,13 +75,15 @@ const MovieCardItem = memo(function MovieCardItem({
 
   return (
     <div
-      className={`group/item relative z-0 w-full aspect-video transition-all duration-300 ease-in-out hover:z-card-hover focus-within:z-card-hover ${
+      className={`group/item relative z-0 w-full aspect-video transition-all duration-300 ease-in-out ${
+        disableHover ? "" : "hover:z-card-hover focus-within:z-card-hover"
+      } ${
         disableAnimation
           ? "opacity-100"
           : "opacity-0 scale-95 animate-fadeInScale"
       }`}
-      onMouseEnter={handleCardMouseEnter}
-      onMouseLeave={onMouseLeave}
+      onMouseEnter={disableHover ? warmTitleDialog : handleCardMouseEnter}
+      onMouseLeave={disableHover ? undefined : onMouseLeave}
     >
       <button
         className={`w-full h-full border-0 p-0 cursor-pointer block rounded overflow-hidden relative${showLoaderBg ? ` ${CARD_PLACEHOLDER_BG}` : ""}`}
@@ -153,6 +155,20 @@ function getMovieGridColsClass(columns: number): string {
   );
 }
 
+const MOVIE_GRID_GAP_DEFAULT =
+  "gap-x-2 gap-y-3 sm:gap-x-3 sm:gap-y-4 md:gap-y-5 lg:gap-y-5";
+
+/** Tighter columns, looser rows — used on global search. */
+export const MOVIE_ROW_GRID_SEARCH_GAP =
+  "gap-x-1.5 gap-y-4 sm:gap-x-2 sm:gap-y-5 md:gap-y-6 lg:gap-y-6";
+
+export function movieRowGridClass(
+  columns: number,
+  gapClass = MOVIE_GRID_GAP_DEFAULT,
+): string {
+  return `grid ${getMovieGridColsClass(columns)} ${gapClass}`;
+}
+
 function MovieGrid({
   movies,
   onMovieClick,
@@ -165,15 +181,9 @@ function MovieGrid({
   isLoading = false,
   virtualize = false,
   scrollElementRef,
+  gridClassName,
 }: MovieGridProps) {
   const handleKeyPress = useKeyboardHandler();
-
-  if (isLoading) {
-    return <MovieGridSkeleton columns={columns} fullWidth={fullWidth} />;
-  }
-
-  const gridCols = getMovieGridColsClass(columns);
-  const rowGridClass = `grid ${gridCols} gap-x-2 gap-y-3 sm:gap-x-3 sm:gap-y-4 md:gap-y-5 lg:gap-y-5`;
 
   const renderMovieRow = useCallback(
     (slice: Movie[], startIndex: number) =>
@@ -201,6 +211,13 @@ function MovieGrid({
       handleKeyPress,
     ],
   );
+
+  if (isLoading) {
+    return <MovieGridSkeleton columns={columns} fullWidth={fullWidth} />;
+  }
+
+  const rowGridClass =
+    gridClassName ?? movieRowGridClass(columns, MOVIE_GRID_GAP_DEFAULT);
 
   const useVirtual = virtualize && shouldVirtualizeGrid(movies.length);
 

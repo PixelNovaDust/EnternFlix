@@ -21,6 +21,13 @@ export const queryKeys = {
     scope: "all" | "movie" | "tv" | "people" = "all",
     sort: string = "recent",
   ) => ["search", query, scope, sort] as const,
+  globalSearch: (query: string, page: number = 1, size: number = 20) =>
+    ["globalSearch", query, page, size] as const,
+  globalSearchFilters: (
+    filters: import("@/types/search").GlobalSearchFilterParams,
+  ) => ["globalSearchFilters", filters] as const,
+  searchSuggest: (query: string, scope: string = "all") =>
+    ["searchSuggest", query, scope] as const,
   personsSearch: (
     query: string,
     sort: string = "alphabetical",

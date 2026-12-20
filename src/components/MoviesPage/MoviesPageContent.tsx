@@ -104,7 +104,7 @@ export default function MoviesPageContent({
             sizes={IMAGE_SIZES.HERO_BACKDROP}
             quality={IMAGE_QUALITY.BANNER_BACKDROP}
             fetchPriority="high"
-            className="absolute inset-0 h-full w-full object-cover object-center"
+            className="absolute inset-0 h-full w-full object-cover object-top"
             fallbackClassName="rounded-none"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-zinc-900 via-zinc-900/40 to-transparent" />

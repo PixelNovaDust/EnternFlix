@@ -4,6 +4,7 @@ import {
   type DialogMovieOpenTarget,
   DialogState,
 } from "@/hooks/ui/useDialogManager";
+import type { LegalDocumentId } from "@/constants/legalContent";
 
 export interface MovieCardProps {
   data: Movie;
@@ -157,14 +158,20 @@ export interface ExploreDialogProps {
   title: string;
   movies: Movie[];
   onClose: () => void;
-  onMovieClick: (target: DialogMovieOpenTarget) => void;
-  zIndex?: number;
   showBackButton?: boolean;
+  onMovieClick: (target: DialogMovieOpenTarget) => void;
+  onPersonClick?: (
+    personId: string,
+    personName: string,
+    profileUrl?: string,
+  ) => void;
+  zIndex?: number;
   backdropUrl?: string;
   isCastDialog?: boolean;
   discoverType?: string;
   discoverContent?: string;
   isPaginationEnabled?: boolean;
+  searchFilters?: import("@/types/search").GlobalSearchFilterParams;
 }
 
 export interface MovieListHeaderProps {
@@ -264,13 +271,18 @@ export interface PageHeaderProps {
   logoHeight: number;
 }
 
+export type FooterLink =
+  | {
+      label: string;
+      href: string;
+      isEmail?: boolean;
+      openInNewTab?: boolean;
+    }
+  | { label: string; legalId: LegalDocumentId };
+
 export interface FooterLinkGroupProps {
   title: string;
-  links: Array<{
-    href: string;
-    label: string;
-    isEmail?: boolean;
-  }>;
+  links: FooterLink[];
 }
 
 export interface LazyMovieListProps {
@@ -339,6 +351,8 @@ export interface MovieGridProps {
   /** Window- or element-scrolled row virtualization for long lists. */
   virtualize?: boolean;
   scrollElementRef?: React.RefObject<HTMLElement | null>;
+  /** Full Tailwind grid row classes (columns + gaps). Defaults to standard discover spacing. */
+  gridClassName?: string;
 }
 
 export interface DialogRendererProps {

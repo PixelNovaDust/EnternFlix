@@ -11,10 +11,10 @@ interface DialogMetadataSectionProps {
   tagline?: string;
   detailLoading?: boolean;
   onExploreClick?: (
-    query: string,
-    title: string,
+    slugOrId: string,
+    label: string,
     isCast?: boolean,
-    taxonomyType?: "genres" | "tags" | "categories" | "specialties",
+    kind?: import("@/types/search").MetadataExploreKind,
   ) => void;
   onScrollToAbout: () => void;
 }
@@ -55,10 +55,12 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
             {casts.slice(0, 3).map((cast, index) => (
               <span key={cast.id}>
                 <button
+                  type="button"
                   onClick={() =>
                     onExploreClick?.(cast.id.toString(), cast.name, true)
                   }
                   className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
+                  aria-label={`View profile for ${cast.name}`}
                 >
                   {cast.name}
                 </button>
@@ -87,6 +89,7 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
             {genres.slice(0, 3).map((genre, index) => (
               <span key={genre.id}>
                 <button
+                  type="button"
                   onClick={() =>
                     onExploreClick?.(
                       genre.id.toString(),
@@ -96,6 +99,7 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
                     )
                   }
                   className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
+                  aria-label={`Explore titles in genre ${genre.name}`}
                 >
                   {genre.name}
                 </button>
@@ -125,19 +129,7 @@ const DialogMetadataSection: React.FC<DialogMetadataSectionProps> = ({
           <span className="text-white/80">
             {moodTags.map((tag, index) => (
               <span key={tag.id}>
-                <button
-                  onClick={() =>
-                    onExploreClick?.(
-                      tag.id.toString(),
-                      tag.name,
-                      false,
-                      "tags",
-                    )
-                  }
-                  className="hover:underline hover:underline-offset-2 cursor-pointer hover:text-white transition-colors"
-                >
-                  {tag.name}
-                </button>
+                {tag.name}
                 {index < moodTags.length - 1 && ", "}
               </span>
             ))}

@@ -86,9 +86,9 @@ describe("request URL builders", () => {
       );
     });
 
-    it("fetchPersonsSearch uses the public persons endpoint defaults", () => {
+    it("fetchPersonsSearch uses OpenSearch public persons endpoint", () => {
       expect(requests.fetchPersonsSearch("john doe")).toBe(
-        "persons/search?q=john+doe&sort=alphabetical&direction=asc&page=1&size=20",
+        "search/persons?q=john+doe&sort=alphabetical&direction=asc&page=1&size=20",
       );
     });
 
@@ -101,8 +101,18 @@ describe("request URL builders", () => {
           size: 20,
         }),
       ).toBe(
-        "persons/search?q=jane&sort=latest&direction=desc&page=2&size=20",
+        "search/persons?q=jane&sort=latest&direction=desc&page=2&size=20",
       );
+    });
+
+    it("fetchGlobalSearch builds the unified search query", () => {
+      expect(requests.fetchGlobalSearch({ q: "emma" })).toBe(
+        "search?q=emma&page=1&size=20",
+      );
+    });
+
+    it("fetchSearchSuggest encodes the query", () => {
+      expect(requests.fetchSearchSuggest("nat")).toBe("search/suggest?q=nat");
     });
 
     it("fetchPersons lists the first 20 people by default", () => {
@@ -128,25 +138,7 @@ describe("request URL builders", () => {
     });
   });
 
-  describe("routes without a public gateway endpoint yet", () => {
-    it("fetchSearch builds query with defaults", () => {
-      expect(requests.fetchSearch("naruto")).toBe(
-        "c/search?query=naruto&in=all&sort=recent",
-      );
-    });
-
-    it("fetchSearch includes explicit pagination options", () => {
-      expect(
-        requests.fetchSearch("naruto", {
-          in: "movie",
-          contentPage: 3,
-          contentPageSize: 30,
-        }),
-      ).toBe(
-        "c/search?query=naruto&in=movie&sort=recent&contentPage=3&contentPageSize=30",
-      );
-    });
-
+  describe("playback routes", () => {
     it("fetchPlayback uses media path folders for scope", () => {
       expect(requests.fetchPlayback("movie", "m-1")).toBe(
         "playback/movies/m-1",
@@ -199,8 +191,8 @@ describe("request URL builders", () => {
     });
 
     it("encodes search query values", () => {
-      expect(requests.fetchSearch("one piece&tv")).toBe(
-        "c/search?query=one+piece%26tv&in=all&sort=recent",
+      expect(requests.fetchGlobalSearch({ q: "one piece&tv" })).toBe(
+        "search?q=one+piece%26tv&page=1&size=20",
       );
     });
   });

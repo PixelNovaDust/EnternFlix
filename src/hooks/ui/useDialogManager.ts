@@ -1,4 +1,5 @@
 import type { Movie } from "@/types/movie";
+import type { GlobalSearchFilterParams } from "@/types/search";
 
 export type DialogType = "explore" | "info" | "cast" | null;
 
@@ -17,6 +18,7 @@ export interface DialogState {
   discoverType?: string;
   discoverContent?: string;
   isPaginationEnabled?: boolean;
+  searchFilters?: GlobalSearchFilterParams;
 }
 
 export {

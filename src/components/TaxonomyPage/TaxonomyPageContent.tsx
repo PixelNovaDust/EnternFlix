@@ -1,14 +1,19 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import AppLink from "@/components/UI/AppLink";
 import PageLayout from "@/components/Layout/PageLayout";
 import MovieGrid from "@/components/UI/MovieGrid";
 import { useTaxonomies } from "@/hooks/api/useTaxonomies";
+import { useInfiniteGlobalSearch } from "@/hooks/api/useInfiniteGlobalSearch";
+import { useDialogActions } from "@/hooks/ui/useDialogManager";
 import type { TaxonomySection, TaxonomyType } from "@/types/taxonomy";
+import type { Movie } from "@/types/movie";
 import {
   resolveTaxonomyLabel,
   sectionBrowseHref,
   sectionLabel,
+  taxonomyPageSearchFilters,
 } from "@/utils/taxonomy";
 
 interface TaxonomyPageContentProps {
@@ -23,11 +28,59 @@ export default function TaxonomyPageContent({
   taxonomySlug,
 }: TaxonomyPageContentProps) {
   const { data: taxonomies } = useTaxonomies();
+  const { openInfoDialog } = useDialogActions();
+  const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const title = resolveTaxonomyLabel(
     taxonomies?.[taxonomyType],
     taxonomySlug,
   );
+
+  const searchFilters = useMemo(
+    () => taxonomyPageSearchFilters(section, taxonomyType, taxonomySlug),
+    [section, taxonomyType, taxonomySlug],
+  );
+
+  const {
+    data: searchData,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isLoading,
+    isError,
+  } = useInfiniteGlobalSearch(searchFilters, true);
+
+  const movies = useMemo(() => {
+    const pages = searchData?.pages ?? [];
+    return pages.flatMap((page) => page.contents);
+  }, [searchData]);
+
+  const handleMovieClick = useCallback(
+    (movie: Movie) => {
+      if (!movie.id) return;
+      openInfoDialog(String(movie.id), 10000, { seedMovie: movie });
+    },
+    [openInfoDialog],
+  );
+
+  useEffect(() => {
+    const element = loadMoreRef.current;
+    if (!element || !hasNextPage || isFetchingNextPage) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) {
+          fetchNextPage();
+        }
+      },
+      { rootMargin: "0px 0px 240px 0px", threshold: 0 },
+    );
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage, movies.length]);
+
+  const isInitialLoading = isLoading && movies.length === 0;
 
   return (
     <PageLayout showBanner={false} reserveTopPaddingWhenNoBanner={false}>
@@ -50,15 +103,36 @@ export default function TaxonomyPageContent({
         </div>
 
         <div className="px-4 sm:px-6 md:px-16">
+          {isError && movies.length === 0 ? (
+            <p className="py-12 text-center text-zinc-400 text-sm">
+              Could not load titles right now.
+            </p>
+          ) : null}
+
+          {!isError && !isInitialLoading && movies.length === 0 ? (
+            <p className="py-12 text-center text-zinc-400 text-sm">
+              No titles found for this {taxonomyType.slice(0, -1)}.
+            </p>
+          ) : null}
+
           <MovieGrid
-            movies={[]}
-            onMovieClick={() => {}}
+            movies={movies}
+            onMovieClick={handleMovieClick}
             columns={6}
-            disableHover={true}
-            disableAnimation={true}
-            fullWidth={true}
-            isLoading={true}
+            fullWidth
+            virtualize={movies.length > 24}
+            isLoading={isInitialLoading}
           />
+
+          {hasNextPage ? (
+            <div ref={loadMoreRef} className="h-10" aria-hidden="true" />
+          ) : null}
+
+          {isFetchingNextPage ? (
+            <p className="pb-6 text-center text-sm text-zinc-400">
+              Loading more…
+            </p>
+          ) : null}
         </div>
       </section>
     </PageLayout>
