@@ -1,7 +1,10 @@
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import MoviesPageContent from "@/components/MoviesPage/MoviesPageContent";
 import { createPageMetadata } from "@/lib/seo/metadata";
-import { createBrowseServerQueryClient } from "@/lib/query/serverPrefetch";
+import {
+  createBrowseServerQueryClient,
+  prefetchTaxonomies,
+} from "@/lib/query/serverPrefetch";
 
 export const metadata = createPageMetadata({
   title: "Movies",
@@ -23,6 +26,7 @@ export const metadata = createPageMetadata({
 
 export default async function MoviesPage() {
   const queryClient = await createBrowseServerQueryClient("movie");
+  await prefetchTaxonomies(queryClient);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

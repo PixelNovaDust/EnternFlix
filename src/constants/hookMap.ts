@@ -1,14 +1,17 @@
 
-import { useDiscover } from "@/hooks/api/useMovies";
-
-export const HOOK_MAP: Record<string, () => ReturnType<typeof useDiscover>> = {
-  recentlyAddedAll: () => useDiscover("recent", "all"),
-  latestRelease: () => useDiscover("latest", "all"),
-  recentlyAdded: () => useDiscover("recent", "movie"),
-  allTvShows: () => useDiscover("recent", "tv"),
-  recentlyAddedTvShows: () => useDiscover("recent", "tv"),
-  latestMovies: () => useDiscover("latest", "movie"),
-  latestTvShows: () => useDiscover("latest", "tv"),
-  recentlyAddedScenes: () => useDiscover("recent", "scene"),
-  latestScenes: () => useDiscover("latest", "scene"),
+export const DISCOVER_ROW_PARAMS: Record<
+  string,
+  { type: string; content: string }
+> = {
+  recentlyAddedAll: { type: "recent", content: "all" },
+  latestRelease: { type: "latest", content: "all" },
+  recentlyAdded: { type: "recent", content: "movie" },
+  allTvShows: { type: "recent", content: "tv" },
+  recentlyAddedTvShows: { type: "recent", content: "tv" },
+  latestMovies: { type: "latest", content: "movie" },
+  latestTvShows: { type: "latest", content: "tv" },
+  recentlyAddedScenes: { type: "recent", content: "scene" },
+  latestScenes: { type: "latest", content: "scene" },
 };
+
+export const HOOK_MAP = DISCOVER_ROW_PARAMS;

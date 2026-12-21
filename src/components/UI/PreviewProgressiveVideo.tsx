@@ -72,6 +72,7 @@ const PreviewProgressiveVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
 
       return () => {
         cancelled = true;
+        video.removeEventListener("loadeddata", onLoaded);
         pauseAndReset(video, true);
       };
     }, [src, videoRef, attemptPlay, pauseAndReset]);

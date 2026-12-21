@@ -6,6 +6,7 @@ import QueryProvider from "@/lib/query/QueryProvider";
 import { VideoProvider } from "@/contexts/VideoContext";
 import { TransitionProvider } from "@/contexts/TransitionContext";
 import { getAbsoluteUrl, siteConfig } from "@/config/site";
+import { JsonLd } from "@/lib/seo/jsonLd";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -98,10 +99,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${inter.className} text-white`}>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-        />
+        <JsonLd data={structuredData} />
         <a href="#main-content" className="skip-to-content">
           Skip to main content
         </a>

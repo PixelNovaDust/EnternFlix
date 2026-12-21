@@ -8,12 +8,17 @@ vi.mock("@/services/content/titleContent", () => ({
 }));
 
 import { fetchTitleData } from "@/services/content/titleContent";
+import { queryKeys } from "@/lib/query/queryKeys";
 import { useTitle } from "./useTitle";
 
-function wrapper({ children }: { children: ReactNode }) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: 0 } },
+function createTestClient() {
+  return new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
   });
+}
+
+function wrapper({ children }: { children: ReactNode }) {
+  const client = createTestClient();
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
@@ -44,12 +49,40 @@ describe("useTitle", () => {
     expect(fetchTitleData).not.toHaveBeenCalled();
   });
 
-  it("propagates fetch errors", async () => {
-    (fetchTitleData as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+  it("propagates fetch errors when no cache exists", async () => {
+    (fetchTitleData as ReturnType<typeof vi.fn>).mockRejectedValue(
       new Error("not found"),
     );
-    const { result } = renderHook(() => useTitle("missing"), { wrapper });
-    await waitFor(() => expect(result.current.isError).toBe(true));
+    const client = createTestClient();
+    const { result } = renderHook(() => useTitle("missing"), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    await waitFor(() => expect(result.current.fetchStatus).toBe("idle"));
+    expect(result.current.status).toBe("error");
     expect(result.current.error?.message).toBe("not found");
+  });
+
+  it("keeps seeded cache when detail fetch fails", async () => {
+    const client = createTestClient();
+    client.setQueryData(queryKeys.title("seed-1"), {
+      content: { id: "seed-1", title: "Seeded" },
+      mediaType: "movie",
+      seededFromList: true,
+    });
+    (fetchTitleData as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error("Network Error"),
+    );
+
+    const { result } = renderHook(() => useTitle("seed-1"), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data?.content.title).toBe("Seeded");
+    expect(result.current.data?.seededFromList).toBe(true);
   });
 });

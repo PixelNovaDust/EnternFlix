@@ -47,9 +47,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
-  id-token: write
-  packages: write
+  contents: read
 
 env:
   NODE_VERSION: "20"
@@ -409,18 +407,21 @@ jobs:
           } > "$CHANGELOG_FILE"
 
           echo "changelog_file=${CHANGELOG_FILE}" >> "$GITHUB_OUTPUT"
+          DELIM="EOF_$(openssl rand -hex 12)"
           {
-            echo "entry<<EOF"
+            echo "entry<<${DELIM}"
             cat "$ENTRY_FILE"
-            echo "EOF"
+            echo "${DELIM}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Bump version file
         run: echo "${VERSION}" > ".version.${ENVIRONMENT}"
 
       - name: Commit version + changelog back to branch
+        env:
+          CHANGELOG_FILE: ${{ steps.changelog.outputs.changelog_file }}
         run: |
-          git add ".version.${ENVIRONMENT}" "${{ steps.changelog.outputs.changelog_file }}"
+          git add ".version.${ENVIRONMENT}" "${CHANGELOG_FILE}"
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
@@ -439,6 +440,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GIT_TAG: ${{ steps.gittag.outputs.git_tag }}
+          CHANGELOG_ENTRY: ${{ steps.changelog.outputs.entry }}
         run: |
           TITLE="v${VERSION}"
           NOTES_FILE="$(mktemp)"
@@ -451,7 +453,7 @@ jobs:
             echo "Commit SHA: ${GITHUB_SHA}"
             echo
             echo "Changes:"
-            echo "${{ steps.changelog.outputs.entry }}" | awk '/^Changes:/{flag=1; next} flag'
+            printf '%s\n' "$CHANGELOG_ENTRY" | awk '/^Changes:/{flag=1; next} flag'
           } > "$NOTES_FILE"
 
           PRERELEASE_FLAG=""

@@ -56,6 +56,7 @@ export const WatchAudioSubtitleHoverZone = forwardRef<
       : audioOptions[0]?.id ?? "default";
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- hover/click wrapper around native toggle button
     <div
       ref={ref}
       className="relative"
@@ -103,7 +104,15 @@ export const WatchAudioSubtitleHoverZone = forwardRef<
         aria-expanded={open}
         aria-haspopup="menu"
         aria-controls={open ? menuId : undefined}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!interactive) return;
+          if (open) {
+            onClose();
+          } else {
+            onOpenChange(true);
+          }
+        }}
         className={`${WATCH_SUBTITLE_BTN_CLASS} ${
           !interactive
             ? "cursor-not-allowed text-white/25"

@@ -30,17 +30,19 @@ export function useClaimPreviewSession(
 
   useEffect(() => {
     if (!active) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear slot claim state when preview deactivates
       setClaimed(false);
       return;
     }
 
-    const syncClaim = () => {
-      const ok = claimPreviewSession(owner, { preempt });
-      setClaimed(ok);
-    };
+    // Claim once on activation; subscribers only observe ownership changes
+    // to prevent mutually-recursive preemption loops.
+    const ok = claimPreviewSession(owner, { preempt });
+    setClaimed(ok);
 
-    syncClaim();
-    const unsubscribe = subscribePreviewSession(syncClaim);
+    const unsubscribe = subscribePreviewSession(() => {
+      setClaimed(getPreviewSessionOwner() === owner);
+    });
     return () => {
       unsubscribe();
       releasePreviewSession(owner);

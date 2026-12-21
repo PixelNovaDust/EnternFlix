@@ -69,8 +69,13 @@ describe("videoHelpers", () => {
       expect(parseVTTTimestamp("00:00:01,250")).toBe(1.25);
     });
 
+    it("parses MM:SS.ms timestamps to seconds", () => {
+      expect(parseVTTTimestamp("01:30")).toBe(90);
+      expect(parseVTTTimestamp("01:23.456")).toBeCloseTo(83.456);
+    });
+
     it("returns 0 for unsupported formats", () => {
-      expect(parseVTTTimestamp("01:30")).toBe(0);
+      expect(parseVTTTimestamp("invalid")).toBe(0);
     });
   });
 
@@ -95,6 +100,25 @@ describe("videoHelpers", () => {
 
     it("returns an empty array when no cues exist", () => {
       expect(parseVTT("WEBVTT\n\n")).toEqual([]);
+    });
+
+    it("skips NOTE and STYLE blocks and strips inline markup", () => {
+      const vtt = [
+        "WEBVTT",
+        "",
+        "NOTE this --> is ignored",
+        "ignored line",
+        "",
+        "STYLE",
+        "::cue { color: white; }",
+        "",
+        "01:00.000 --> 01:02.500 align:start",
+        "<i>Hello</i> <b>world</b>",
+      ].join("\n");
+
+      expect(parseVTT(vtt)).toEqual([
+        { start: 60, end: 62.5, text: "Hello world" },
+      ]);
     });
   });
 

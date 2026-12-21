@@ -88,7 +88,10 @@ describe("axios interceptors", () => {
 
       await expect(rejected(makeError(503, "/boom"))).rejects.toBeDefined();
       expect(loggerMock.error).toHaveBeenCalledWith(
-        "[API] Something went wrong on our side. Please try again later.",
+        "[API] Server error 503",
+        undefined,
+        "/boom",
+        undefined,
       );
     });
 

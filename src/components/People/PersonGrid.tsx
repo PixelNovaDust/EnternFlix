@@ -1,7 +1,13 @@
 "use client";
 
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useState } from "react";
+import { cn } from "@/utils/cn";
 import RemoteImage, { CARD_PLACEHOLDER_BG } from "@/components/UI/RemoteImage";
+import {
+  SKELETON_CHASE_CLASS,
+  skeletonChaseStyle,
+} from "@/constants/skeletonChase";
+import PersonGridSkeleton from "@/components/People/PersonGridSkeleton";
 import { IMAGE_QUALITY, IMAGE_SIZES } from "@/constants/images";
 import { usePrefetchPersonDetail } from "@/hooks/api/usePrefetchPersonDetail";
 import type { PersonListItem } from "@/types/movie";
@@ -23,10 +29,11 @@ export function personGridLoadMoreSkeletonCount(
   return fillCurrentRow + NEXT_PAGE_ROW_SKELETON_COUNT;
 }
 
-function PersonCardSkeleton() {
+function PersonCardSkeleton({ index }: { index: number }) {
   return (
     <div
-      className={`aspect-[2/3] min-w-0 rounded-sm ${CARD_PLACEHOLDER_BG} animate-pulse`}
+      className={`aspect-[2/3] min-w-0 rounded-sm ${SKELETON_CHASE_CLASS}`}
+      style={skeletonChaseStyle(index)}
       aria-hidden="true"
     />
   );
@@ -45,26 +52,6 @@ function personGridLayoutClass(rowGridClass: string) {
   return `w-full max-w-[2400px] mx-auto ${rowGridClass}`;
 }
 
-const SKELETON_COUNT = 14;
-
-const SMALL_VIEWPORT_MQ = "(max-width: 767px)";
-
-function useSmallViewport(): boolean {
-  const [isSmall, setIsSmall] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return window.matchMedia(SMALL_VIEWPORT_MQ).matches;
-  });
-
-  useEffect(() => {
-    const mq = window.matchMedia(SMALL_VIEWPORT_MQ);
-    const sync = () => setIsSmall(mq.matches);
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
-
-  return isSmall;
-}
-
 interface PersonGridProps {
   people: PersonListItem[];
   onPersonClick: (person: PersonListItem) => void;
@@ -76,8 +63,12 @@ interface PersonGridProps {
   isFetchingNextPage?: boolean;
   eagerLoadCount?: number;
   virtualize?: boolean;
+  /** Scroll container when rendered inside a scrollable dialog (e.g. ExploreDialog). */
+  scrollElementRef?: React.RefObject<HTMLElement | null>;
   /** Override row grid density (e.g. `PERSON_ROW_GRID_COMPACT_CLASS` on search). */
   gridClassName?: string;
+  /** Initial loading placeholder count (default 14). */
+  loadingSkeletonCount?: number;
 }
 
 export const PersonCard = memo(function PersonCard({
@@ -88,7 +79,6 @@ export const PersonCard = memo(function PersonCard({
   warmPerson,
   cancelWarm,
   onCardHover,
-  isSmallViewport,
 }: {
   person: PersonListItem;
   index: number;
@@ -97,9 +87,11 @@ export const PersonCard = memo(function PersonCard({
   warmPerson: (personId: string, seed?: PersonListItem) => void;
   cancelWarm: () => void;
   onCardHover?: () => void;
-  isSmallViewport: boolean;
 }) {
   const profileUrl = getImageUrl(person.profile ?? null);
+  const [resolvedImageUrl, setResolvedImageUrl] = useState<string | null>(null);
+  const showImageSkeleton =
+    Boolean(profileUrl) && resolvedImageUrl !== profileUrl;
 
   const handleWarm = useCallback(() => {
     warmPerson(person.id, person);
@@ -118,17 +110,26 @@ export const PersonCard = memo(function PersonCard({
         aria-label={person.name}
         title={person.name}
       >
+        {showImageSkeleton ? (
+          <span
+            className={`absolute inset-0 z-10 pointer-events-none rounded-sm ${SKELETON_CHASE_CLASS}`}
+            style={skeletonChaseStyle(index)}
+            aria-hidden="true"
+          />
+        ) : null}
         <RemoteImage
           src={profileUrl || null}
           alt=""
           fill
           sizes={IMAGE_SIZES.PERSON_PROFILE}
-          originalQuality={!isSmallViewport}
-          quality={
-            isSmallViewport ? IMAGE_QUALITY.PERSON_PROFILE_CARD : undefined
-          }
+          quality={IMAGE_QUALITY.PERSON_PROFILE_CARD}
           loading={index < eagerLoadCount ? "eager" : "lazy"}
-          className="object-cover object-top sm:object-center"
+          onLoad={() => setResolvedImageUrl(profileUrl)}
+          onError={() => setResolvedImageUrl(profileUrl)}
+          className={cn(
+            "object-cover object-top sm:object-center transition-opacity duration-300",
+            showImageSkeleton ? "opacity-0" : "opacity-100",
+          )}
           placeholder="empty"
           fallbackClassName={`px-2 sm:px-3 text-center text-xs sm:text-sm rounded-none ${CARD_PLACEHOLDER_BG}`}
         />
@@ -144,14 +145,15 @@ export default function PersonGrid({
   isLoading = false,
   isRefetching = false,
   isFetchingNextPage = false,
-  eagerLoadCount = 8,
+  eagerLoadCount = 14,
   virtualize = false,
+  scrollElementRef,
   gridClassName,
+  loadingSkeletonCount = 14,
 }: PersonGridProps) {
   const rowGridClass = gridClassName ?? PERSON_ROW_GRID_CLASS;
   const layoutClass = personGridLayoutClass(rowGridClass);
   const { warmPerson, cancelWarm } = usePrefetchPersonDetail();
-  const isSmallViewport = useSmallViewport();
   const columnCount = useEffectiveGridColumns("person");
   const loadMoreSkeletonCount = isFetchingNextPage
     ? personGridLoadMoreSkeletonCount(people.length, columnCount)
@@ -169,7 +171,6 @@ export default function PersonGrid({
           warmPerson={warmPerson}
           cancelWarm={cancelWarm}
           onCardHover={onCardHover}
-          isSmallViewport={isSmallViewport}
         />
       )),
     [
@@ -178,7 +179,6 @@ export default function PersonGrid({
       warmPerson,
       cancelWarm,
       onCardHover,
-      isSmallViewport,
     ],
   );
 
@@ -186,20 +186,10 @@ export default function PersonGrid({
 
   if (isLoading && people.length === 0) {
     return (
-      <div
-        className={layoutClass}
-        role="status"
-        aria-live="polite"
-        aria-label="Loading pornstars"
-      >
-        {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-          <div
-            key={index}
-            className="aspect-[2/3] min-w-0 rounded-sm bg-zinc-800/60 animate-pulse"
-            aria-hidden="true"
-          />
-        ))}
-      </div>
+      <PersonGridSkeleton
+        compact={rowGridClass === PERSON_ROW_GRID_COMPACT_CLASS}
+        skeletonCount={loadingSkeletonCount}
+      />
     );
   }
 
@@ -224,6 +214,7 @@ export default function PersonGrid({
               columnPreset="person"
               aspectRatio={2 / 3}
               gridClassName={rowGridClass}
+              scrollElementRef={scrollElementRef}
               renderRow={renderPersonRow}
             />
           </div>
@@ -242,12 +233,14 @@ export default function PersonGrid({
                 warmPerson={warmPerson}
                 cancelWarm={cancelWarm}
                 onCardHover={onCardHover}
-                isSmallViewport={isSmallViewport}
               />
             ))}
             {isFetchingNextPage
               ? Array.from({ length: loadMoreSkeletonCount }, (_, index) => (
-                  <PersonCardSkeleton key={`person-load-more-${index}`} />
+                  <PersonCardSkeleton
+                    key={`person-load-more-${index}`}
+                    index={people.length + index}
+                  />
                 ))
               : null}
           </div>
@@ -260,7 +253,10 @@ export default function PersonGrid({
             aria-label="Loading more performers"
           >
             {Array.from({ length: loadMoreSkeletonCount }, (_, index) => (
-              <PersonCardSkeleton key={`person-load-more-virtual-${index}`} />
+              <PersonCardSkeleton
+                key={`person-load-more-virtual-${index}`}
+                index={people.length + index}
+              />
             ))}
           </div>
         ) : null}

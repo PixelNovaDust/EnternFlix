@@ -107,7 +107,7 @@ export function TransitionProvider({
         }, 8000);
       }, delayMs);
     },
-    [router, finishTransition],
+    [router, finishTransition, clearNavigationTimers],
   );
 
   useEffect(() => {

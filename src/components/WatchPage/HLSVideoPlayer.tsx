@@ -14,8 +14,13 @@ import {
   parseQualityNameToHeight,
   type PlaybackQualitySelection,
 } from "@/utils/playbackQualityLevel";
-import { hlsStreamUnavailableMessage } from "@/utils/videoPlayback";
+import {
+  hlsStreamUnavailableMessage,
+  isNonRetryableHlsHttpStatus,
+  safePlay,
+} from "@/utils/videoPlayback";
 import { HLS_ERROR_DETAILS, HLS_ERROR_TYPES } from "@/lib/video/hlsConstants";
+import type { PlaybackAudioTrack } from "@/types/playback";
 import type { Events } from "hls.js";
 
 interface HLSVideoPlayerProps {
@@ -24,6 +29,8 @@ interface HLSVideoPlayerProps {
   showVideo: boolean;
   maxAdaptiveQualityName?: string;
   selectedQualityName?: PlaybackQualitySelection;
+  audioTracks?: PlaybackAudioTrack[];
+  audioTrackId?: string | null;
   analyticsContext?: { contentId: string; contentType: string };
   sessionStartedAtMs?: number;
   onManifestParsed: () => void;
@@ -65,6 +72,8 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
       showVideo,
       maxAdaptiveQualityName,
       selectedQualityName = PLAYBACK_QUALITY_AUTO,
+      audioTracks,
+      audioTrackId,
       analyticsContext,
       sessionStartedAtMs,
       onManifestParsed,
@@ -86,6 +95,12 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
     playbackSourceRef.current = playbackSourceUrl;
     const selectedQualityRef = useRef(selectedQualityName);
     selectedQualityRef.current = selectedQualityName;
+    const maxAdaptiveRef = useRef(maxAdaptiveQualityName);
+    maxAdaptiveRef.current = maxAdaptiveQualityName;
+    const audioTracksRef = useRef(audioTracks);
+    audioTracksRef.current = audioTracks;
+    const audioTrackIdRef = useRef(audioTrackId);
+    audioTrackIdRef.current = audioTrackId;
     const analyticsRef = useRef(analyticsContext);
     analyticsRef.current = analyticsContext;
     const sessionStartRef = useRef(sessionStartedAtMs);
@@ -101,6 +116,25 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
       const idx = matchQualityNameToLevelIndex(hls.levels, choice);
       if (idx !== undefined) {
         hls.currentLevel = idx;
+      }
+    };
+
+    const applyAudioTrack = (hls: HlsInstance) => {
+      const selectedId = audioTrackIdRef.current;
+      const manifestTracks = hls.audioTracks;
+      if (!selectedId || !manifestTracks?.length) return;
+      const selectedMeta = audioTracksRef.current?.find(
+        (t) => t.id === selectedId,
+      );
+      const targetLang = selectedMeta?.language?.toLowerCase();
+      const targetLabel = selectedMeta?.label?.toLowerCase();
+      const idx = manifestTracks.findIndex((track) => {
+        if (targetLang && track.lang?.toLowerCase() === targetLang) return true;
+        if (targetLabel && track.name?.toLowerCase() === targetLabel) return true;
+        return false;
+      });
+      if (idx >= 0 && hls.audioTrack !== idx) {
+        hls.audioTrack = idx;
       }
     };
 
@@ -200,8 +234,28 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
       video.addEventListener("seeked", handleSeeked);
 
       let cancelled = false;
+      let networkRecoveries = 0;
+      let mediaRecoveries = 0;
+      let recoveryTimer: number | null = null;
+      const MAX_NETWORK_RECOVERIES = 2;
+      const MAX_MEDIA_RECOVERIES = 2;
+      const NETWORK_RETRY_DELAYS_MS = [500, 1500] as const;
+
+      const clearRecoveryTimer = () => {
+        if (recoveryTimer !== null) {
+          window.clearTimeout(recoveryTimer);
+          recoveryTimer = null;
+        }
+      };
+
+      const resetRecoveries = () => {
+        networkRecoveries = 0;
+        mediaRecoveries = 0;
+        clearRecoveryTimer();
+      };
 
       const cleanupListeners = () => {
+        clearRecoveryTimer();
         video.removeEventListener("timeupdate", handleTimeUpdate);
         video.removeEventListener("progress", handleBufferProgress);
         video.removeEventListener("durationchange", handleDurationChange);
@@ -217,14 +271,16 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
 
       const bindHlsHandlers = (hls: HlsInstance, Hls: HlsStatic) => {
         hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
+          resetRecoveries();
           const capIndex = manifestLevelCapIndex(
             data.levels,
-            maxAdaptiveQualityName,
+            maxAdaptiveRef.current,
           );
           if (capIndex !== undefined && data.levels.length > 0) {
             hls.autoLevelCapping = capIndex;
           }
           applyManualQuality(hls);
+          applyAudioTrack(hls);
           const ctx = analyticsRef.current;
           if (ctx) {
             const start = sessionStartRef.current;
@@ -233,6 +289,14 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
             });
           }
           notifyReady();
+        });
+
+        hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+          applyAudioTrack(hls);
+        });
+
+        hls.on(Hls.Events.FRAG_BUFFERED, () => {
+          resetRecoveries();
         });
 
         hls.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
@@ -256,6 +320,7 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
           if (
             !data.fatal &&
             data.details === HLS_ERROR_DETAILS.LEVEL_LOAD_ERROR &&
+            isNonRetryableHlsHttpStatus(data.response?.code) &&
             typeof data.level === "number" &&
             hls.levels.length > 1
           ) {
@@ -271,6 +336,7 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
             cb.current.onError,
           );
           if (fatalOutcome === "destroyed") {
+            clearRecoveryTimer();
             hlsRef.current = null;
             return;
           }
@@ -279,16 +345,49 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
           }
 
           switch (data.type) {
-            case HLS_ERROR_TYPES.NETWORK_ERROR:
-              cb.current.onError(hlsStreamUnavailableMessage(data.response?.code));
-              hls.startLoad();
+            case HLS_ERROR_TYPES.NETWORK_ERROR: {
+              if (networkRecoveries < MAX_NETWORK_RECOVERIES) {
+                const delay =
+                  NETWORK_RETRY_DELAYS_MS[networkRecoveries] ?? 1500;
+                networkRecoveries += 1;
+                setBuffering(true);
+                clearRecoveryTimer();
+                recoveryTimer = window.setTimeout(() => {
+                  recoveryTimer = null;
+                  if (cancelled || hlsRef.current !== hls) return;
+                  hls.startLoad();
+                }, delay);
+                break;
+              }
+              cb.current.onError(
+                hlsStreamUnavailableMessage(data.response?.code),
+              );
+              clearRecoveryTimer();
+              hls.destroy();
+              hlsRef.current = null;
               break;
-            case HLS_ERROR_TYPES.MEDIA_ERROR:
-              cb.current.onError("Media error - trying to recover");
-              hls.recoverMediaError();
+            }
+            case HLS_ERROR_TYPES.MEDIA_ERROR: {
+              if (mediaRecoveries < MAX_MEDIA_RECOVERIES) {
+                mediaRecoveries += 1;
+                setBuffering(true);
+                if (mediaRecoveries === 2) {
+                  hls.swapAudioCodec();
+                }
+                hls.recoverMediaError();
+                break;
+              }
+              cb.current.onError(
+                "Media playback error. Please try again.",
+              );
+              clearRecoveryTimer();
+              hls.destroy();
+              hlsRef.current = null;
               break;
+            }
             default:
               cb.current.onError("Fatal error - cannot play video");
+              clearRecoveryTimer();
               hls.destroy();
               hlsRef.current = null;
               break;
@@ -315,13 +414,13 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
         if (cancelled) return;
 
         if (Hls.isSupported()) {
-          const hls = new Hls(createWatchHlsConfig());
+          const hls = new Hls(createWatchHlsConfig(Hls.DefaultConfig.loader));
           hlsRef.current = hls;
           bindHlsHandlers(hls, Hls);
           hls.loadSource(videoUrl);
           hls.attachMedia(video);
         } else if (video.canPlayType("application/vnd.apple.mpegurl") !== "") {
-          applyNativeHlsQualityCap(video, maxAdaptiveQualityName);
+          applyNativeHlsQualityCap(video, maxAdaptiveRef.current);
           video.src = videoUrl;
           video.addEventListener("loadedmetadata", notifyReady, { once: true });
           video.addEventListener("error", handleVideoError);
@@ -339,10 +438,36 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
         if (hlsRef.current) {
           hlsRef.current.destroy();
           hlsRef.current = null;
+        } else {
+          video.removeEventListener("loadedmetadata", notifyReady);
+          video.pause();
+          video.removeAttribute("src");
+          video.load();
         }
         loadedSourceRef.current = null;
       };
-    }, [masterPlaylistUrl, maxAdaptiveQualityName]);
+    }, [masterPlaylistUrl]);
+
+    useEffect(() => {
+      const hls = hlsRef.current;
+      const video = videoRef.current;
+      if (!maxAdaptiveQualityName) return;
+      if (hls && hls.levels.length > 0) {
+        const capIndex = manifestLevelCapIndex(
+          hls.levels,
+          maxAdaptiveQualityName,
+        );
+        hls.autoLevelCapping = capIndex !== undefined ? capIndex : -1;
+      } else if (video) {
+        applyNativeHlsQualityCap(video, maxAdaptiveQualityName);
+      }
+    }, [maxAdaptiveQualityName]);
+
+    useEffect(() => {
+      const hls = hlsRef.current;
+      if (!hls) return;
+      applyAudioTrack(hls);
+    }, [audioTrackId, audioTracks]);
 
     useEffect(() => {
       const hls = hlsRef.current;
@@ -397,24 +522,47 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
       );
       if (!nextUrl || nextUrl === loadedSourceRef.current) return;
 
+      let cancelled = false;
+      let detachParsed: (() => void) | undefined;
       const resumeTime = video.currentTime;
       const wasPlaying = !video.paused;
       loadedSourceRef.current = nextUrl;
 
       void (async () => {
         const Hls = (await import("hls.js")).default;
-        hls.loadSource(nextUrl);
+        if (cancelled || hlsRef.current !== hls) return;
+
         const onParsed = () => {
+          detachParsed?.();
+          if (cancelled || hlsRef.current !== hls) return;
+          const capIndex = manifestLevelCapIndex(
+            hls.levels,
+            maxAdaptiveRef.current,
+          );
+          if (capIndex !== undefined && hls.levels.length > 0) {
+            hls.autoLevelCapping = capIndex;
+          }
+          applyManualQuality(hls);
+          applyAudioTrack(hls);
           if (Number.isFinite(resumeTime) && resumeTime > 0) {
             video.currentTime = resumeTime;
           }
           if (wasPlaying) {
-            void video.play();
+            void safePlay(video);
           }
+        };
+
+        hls.on(Hls.Events.MANIFEST_PARSED, onParsed);
+        detachParsed = () => {
           hls.off(Hls.Events.MANIFEST_PARSED, onParsed);
         };
-        hls.on(Hls.Events.MANIFEST_PARSED, onParsed);
+        hls.loadSource(nextUrl);
       })();
+
+      return () => {
+        cancelled = true;
+        detachParsed?.();
+      };
     }, [playbackSourceUrl, masterPlaylistUrl]);
 
     return (

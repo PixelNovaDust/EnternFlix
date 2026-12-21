@@ -25,12 +25,21 @@ function EpisodeItem({
     if (contentId && episode.seasonId && episode.episodeId) {
       const pathname =
         typeof window === "undefined" ? "/" : window.location.pathname;
-      const currentParams =
-        typeof window === "undefined" ? "" : window.location.search;
+      const restoreParams = new URLSearchParams(
+        (typeof window === "undefined"
+          ? ""
+          : window.location.search
+        ).replace(/^\?/, ""),
+      );
+      if (!restoreParams.get("title")) {
+        restoreParams.set("title", String(contentId));
+      }
 
       const base = buildWatchUrl(contentId, "tv", {
         from: pathname,
-        search: currentParams,
+        search: restoreParams.toString()
+          ? `?${restoreParams.toString()}`
+          : "",
       });
       const watchUrl = `${base}&season=${episode.seasonId}&episode=${episode.episodeId}`;
       prefetchWatchPlayback(

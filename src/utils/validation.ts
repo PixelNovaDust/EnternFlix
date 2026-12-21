@@ -3,16 +3,15 @@ import { TEXT_LIMITS } from "@/constants/common";
 
 export function validateContentId(id: string): ValidationResult<string> {
   const errors: ValidationError[] = [];
+  const trimmed = id?.trim() ?? "";
 
-  if (!id || id.trim() === "") {
+  if (!trimmed) {
     errors.push({
       field: "contentId",
       message: "Content ID is required",
       code: "REQUIRED",
     });
-  }
-
-  if (id && id.length < 3) {
+  } else if (trimmed.length < 3) {
     errors.push({
       field: "contentId",
       message: "Content ID must be at least 3 characters",
@@ -22,7 +21,7 @@ export function validateContentId(id: string): ValidationResult<string> {
 
   return {
     isValid: errors.length === 0,
-    data: errors.length === 0 ? id : undefined,
+    data: errors.length === 0 ? trimmed : undefined,
     errors,
   };
 }
@@ -52,7 +51,14 @@ export function validateUrl(url: string): ValidationResult<string> {
   const errors: ValidationError[] = [];
 
   try {
-    new URL(url);
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      errors.push({
+        field: "url",
+        message: "URL must use http or https protocol",
+        code: "INVALID_URL",
+      });
+    }
   } catch {
     errors.push({
       field: "url",

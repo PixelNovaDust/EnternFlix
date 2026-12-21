@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import AppLink from "@/components/UI/AppLink";
 import PageLayout from "@/components/Layout/PageLayout";
 import MovieGrid from "@/components/UI/MovieGrid";
+import QueryErrorState from "@/components/UI/QueryErrorState";
 import { useTaxonomies } from "@/hooks/api/useTaxonomies";
 import { useInfiniteGlobalSearch } from "@/hooks/api/useInfiniteGlobalSearch";
 import { useDialogActions } from "@/hooks/ui/useDialogManager";
@@ -15,6 +16,13 @@ import {
   sectionLabel,
   taxonomyPageSearchFilters,
 } from "@/utils/taxonomy";
+
+const TAXONOMY_SINGULAR: Record<TaxonomyType, string> = {
+  categories: "category",
+  specialties: "specialty",
+  genres: "genre",
+  tags: "tag",
+};
 
 interface TaxonomyPageContentProps {
   section: TaxonomySection;
@@ -47,7 +55,9 @@ export default function TaxonomyPageContent({
     hasNextPage,
     isFetchingNextPage,
     isLoading,
+    isFetching,
     isError,
+    refetch,
   } = useInfiniteGlobalSearch(searchFilters, true);
 
   const movies = useMemo(() => {
@@ -80,7 +90,9 @@ export default function TaxonomyPageContent({
     return () => observer.disconnect();
   }, [fetchNextPage, hasNextPage, isFetchingNextPage, movies.length]);
 
-  const isInitialLoading = isLoading && movies.length === 0;
+  const showError = movies.length === 0 && isError && !isFetching;
+  const showGridSkeleton =
+    movies.length === 0 && isLoading && !isError;
 
   return (
     <PageLayout showBanner={false} reserveTopPaddingWhenNoBanner={false}>
@@ -103,26 +115,28 @@ export default function TaxonomyPageContent({
         </div>
 
         <div className="px-4 sm:px-6 md:px-16">
-          {isError && movies.length === 0 ? (
+          {showError ? (
+            <QueryErrorState
+              message="Could not load titles right now."
+              onRetry={() => void refetch()}
+            />
+          ) : !showGridSkeleton && movies.length === 0 ? (
             <p className="py-12 text-center text-zinc-400 text-sm">
-              Could not load titles right now.
+              No titles found for this {TAXONOMY_SINGULAR[taxonomyType] ?? taxonomyType}.
             </p>
           ) : null}
 
-          {!isError && !isInitialLoading && movies.length === 0 ? (
-            <p className="py-12 text-center text-zinc-400 text-sm">
-              No titles found for this {taxonomyType.slice(0, -1)}.
-            </p>
+          {!showError ? (
+            <MovieGrid
+              movies={movies}
+              onMovieClick={handleMovieClick}
+              columns={6}
+              fullWidth
+              virtualize={movies.length > 24}
+              isLoading={showGridSkeleton}
+              loadingSkeletonCount={5}
+            />
           ) : null}
-
-          <MovieGrid
-            movies={movies}
-            onMovieClick={handleMovieClick}
-            columns={6}
-            fullWidth
-            virtualize={movies.length > 24}
-            isLoading={isInitialLoading}
-          />
 
           {hasNextPage ? (
             <div ref={loadMoreRef} className="h-10" aria-hidden="true" />

@@ -11,10 +11,12 @@ export function LoadingState() {
 export function ErrorState({
   error,
   onBack,
+  onRetry,
   showBackButton = true,
 }: {
   error: string;
   onBack: () => void;
+  onRetry?: () => void;
   showBackButton?: boolean;
 }) {
   return (
@@ -30,15 +32,26 @@ export function ErrorState({
           We could not start this stream right now.
         </p>
         <p className="text-zinc-500 text-sm md:text-base mb-6">{error}</p>
-        {showBackButton && (
-          <button
-            type="button"
-            onClick={onBack}
-            className="px-6 py-2 bg-white text-black rounded hover:bg-gray-200 transition-colors"
-          >
-            Go Back
-          </button>
-        )}
+        <div className="flex items-center justify-center gap-3">
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="px-6 py-2 bg-white text-black rounded hover:bg-gray-200 transition-colors"
+            >
+              Retry
+            </button>
+          )}
+          {showBackButton && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="px-6 py-2 bg-zinc-800 text-white rounded hover:bg-zinc-700 transition-colors"
+            >
+              Go Back
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

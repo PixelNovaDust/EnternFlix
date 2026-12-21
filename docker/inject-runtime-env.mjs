@@ -26,6 +26,11 @@ const TEXT_PLACEHOLDERS = {
   NEXT_PUBLIC_HTTP_TIMEOUT_MS: ["__NEXT_PUBLIC_HTTP_TIMEOUT_MS__", "10000"],
   NEXT_PUBLIC_REFINE_HLS_LADDER: ["__NEXT_PUBLIC_REFINE_HLS_LADDER__", "true"],
   NEXT_PUBLIC_PROXY_CDN_MEDIA: ["__NEXT_PUBLIC_PROXY_CDN_MEDIA__", "false"],
+  NEXT_PUBLIC_IMAGE_REMOTE_HOST_WILDCARD: [
+    "__NEXT_PUBLIC_IMAGE_REMOTE_HOST_WILDCARD__",
+    "",
+  ],
+  NEXT_PUBLIC_CSP_EXTRA_ORIGINS: ["__NEXT_PUBLIC_CSP_EXTRA_ORIGINS__", ""],
 };
 
 const REQUIRED = Object.keys(URL_PLACEHOLDERS);
@@ -78,6 +83,24 @@ function expandImageHostOrigins(rawEntries) {
   return [...new Set(origins)];
 }
 
+function validateHttpUrl(raw, label) {
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(`[runtime-env] ${label} is not a valid URL: ${raw}`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error(
+      `[runtime-env] ${label} must use http:// or https://: ${raw}`,
+    );
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error(`[runtime-env] ${label} must not contain credentials`);
+  }
+  return parsed;
+}
+
 /** Applies the runtime environment to one file's text. Pure, for testing. */
 export function applyRuntimeEnv(text, env) {
   let out = text;
@@ -88,8 +111,7 @@ export function applyRuntimeEnv(text, env) {
     const placeholderUrl = new URL(placeholder);
     const runtime = new URL(value);
 
-    out = out.replace(
-      patternObject(placeholderUrl.hostname),
+    out = out.replace(patternObject(placeholderUrl.hostname), () =>
       toPattern({
         protocol: runtime.protocol.replace(":", ""),
         hostname: runtime.hostname,
@@ -109,10 +131,36 @@ export function applyRuntimeEnv(text, env) {
       .filter(Boolean);
     const entries = rawEntries.map(parseHostEntry);
     if (entries.length > 0) {
+      const uniquePatterns = [];
+      const seenPatterns = new Set();
+      for (const entry of entries) {
+        const pattern = toPattern(entry);
+        if (!seenPatterns.has(pattern)) {
+          seenPatterns.add(pattern);
+          uniquePatterns.push(pattern);
+        }
+      }
       const cspOrigins = expandImageHostOrigins(rawEntries).join(" ");
-      out = out.replace(
-        patternObject(IMAGE_HOSTS_PLACEHOLDER),
-        entries.map(toPattern).join(","),
+      let replacedFirstPattern = false;
+      out = out.replace(patternObject(IMAGE_HOSTS_PLACEHOLDER), () => {
+        if (replacedFirstPattern) return "";
+        replacedFirstPattern = true;
+        return uniquePatterns.join(",");
+      });
+      // Clean up any empty slot left if two placeholder objects existed (including pretty-printed JSON).
+      out = out
+        .replace(/,(\s*),+/g, ",$1")
+        .replace(/\[(\s*),+/g, "[$1")
+        .replace(/,(\s*)\]/g, "$1]");
+      out = replaceAll(
+        out,
+        `https://${IMAGE_HOSTS_PLACEHOLDER} http://${IMAGE_HOSTS_PLACEHOLDER}`,
+        cspOrigins,
+      );
+      out = replaceAll(
+        out,
+        `http://${IMAGE_HOSTS_PLACEHOLDER} https://${IMAGE_HOSTS_PLACEHOLDER}`,
+        cspOrigins,
       );
       out = replaceAll(
         out,
@@ -124,7 +172,12 @@ export function applyRuntimeEnv(text, env) {
         `http://${IMAGE_HOSTS_PLACEHOLDER}`,
         cspOrigins,
       );
-      // JSON/env literals only — never replace bare host in CSP (commas become invalid origins).
+      // Match both real Next.js output (`extraHosts:`) and legacy/fixture (`hosts:`).
+      out = replaceAll(
+        out,
+        `extraHosts:"${IMAGE_HOSTS_PLACEHOLDER}"`,
+        `extraHosts:"${esc(hostsValue)}"`,
+      );
       out = replaceAll(
         out,
         `hosts:"${IMAGE_HOSTS_PLACEHOLDER}"`,
@@ -171,10 +224,28 @@ function main() {
   }
   for (const name of REQUIRED) {
     try {
-      new URL(env[name]);
-    } catch {
-      console.error(`[runtime-env] ${name} is not a valid URL: ${env[name]}`);
+      validateHttpUrl(env[name], name);
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
       process.exit(1);
+    }
+  }
+
+  if (env.NEXT_PUBLIC_IMAGE_HOSTS) {
+    const rawEntries = env.NEXT_PUBLIC_IMAGE_HOSTS.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const entry of rawEntries) {
+      try {
+        if (entry.includes("://")) {
+          validateHttpUrl(entry, "NEXT_PUBLIC_IMAGE_HOSTS");
+        } else {
+          validateHttpUrl(`https://${entry}`, "NEXT_PUBLIC_IMAGE_HOSTS");
+        }
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exit(1);
+      }
     }
   }
 

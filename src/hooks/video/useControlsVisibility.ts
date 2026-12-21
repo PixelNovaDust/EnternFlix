@@ -57,6 +57,7 @@ export function useControlsVisibility(isPlaying: boolean) {
   useEffect(() => {
     if (!isPlaying) {
       clearHideTimeout();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- keep player controls visible whenever paused
       setShowControls(true);
       return;
     }

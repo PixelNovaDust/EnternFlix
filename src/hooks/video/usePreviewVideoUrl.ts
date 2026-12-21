@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import {
   constructVideoUrl,
-  previewAssetsFingerprint,
   resolvePreviewVideoPathFromContent,
   type PreviewVideoContent,
 } from "@/utils/videoHelpers";
@@ -17,7 +16,6 @@ export function usePreviewVideoUrl(
   enabled: boolean = true,
   playbackPreviewPath?: string | null,
 ): string | null {
-  const assetsKey = previewAssetsFingerprint(content?.assets);
   const playbackPreviewKey = playbackPreviewPath?.trim() ?? "";
 
   const path = useMemo(() => {
@@ -26,14 +24,7 @@ export function usePreviewVideoUrl(
       content,
       playbackPreviewKey || null,
     );
-  }, [
-    enabled,
-    content,
-    content?.id,
-    content?.contentType,
-    assetsKey,
-    playbackPreviewKey,
-  ]);
+  }, [enabled, content, playbackPreviewKey]);
 
   return useMemo(
     () => (path ? constructVideoUrl(path) : null),

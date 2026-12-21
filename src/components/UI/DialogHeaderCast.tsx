@@ -2,11 +2,16 @@
 
 import { useEffect, useState } from "react";
 import type { CastDialogHeaderProps } from "@/types/components";
-import RemoteImage, { CARD_PLACEHOLDER_BG } from "@/components/UI/RemoteImage";
-import { IMAGE_QUALITY } from "@/constants/images";
+import { CARD_PLACEHOLDER_BG } from "@/components/UI/RemoteImage";
+import ResponsiveRemoteImage from "@/components/UI/ResponsiveRemoteImage";
+import { IMAGE_SIZES } from "@/constants/images";
 import PerformerIcon from "@/components/Icon/PerformerIcon";
 import ContentCreatorIcon from "@/components/Icon/ContentCreatorIcon";
 import Tooltip from "@/components/UI/Tooltip";
+import {
+  CAST_DIALOG_HERO_MEDIA_MASK_CLASS,
+  CAST_DIALOG_HERO_SHELL_CLASS,
+} from "@/components/Cast/dialogHero";
 
 export default function CastDialogHeader({
   title,
@@ -23,6 +28,7 @@ export default function CastDialogHeader({
   const hasBackdrop = Boolean(backdropUrl?.trim());
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset loaded flag when backdropUrl changes
     setHeroImageLoaded(false);
   }, [backdropUrl]);
 
@@ -36,25 +42,27 @@ export default function CastDialogHeader({
     !!roles?.includes("CONTENT_CREATOR");
 
   return (
-    <div className="relative h-[20rem] sm:h-[28rem] md:h-[32rem] lg:h-[36rem] overflow-hidden bg-zinc-800">
-      <div className="absolute inset-0 bg-zinc-800" aria-hidden />
-      {showHeroPlaceholder ? (
-        <div
-          className={`absolute inset-0 z-[1] ${CARD_PLACEHOLDER_BG} ${
-            isLoading || !hasBackdrop ? "animate-pulse" : ""
-          }`}
-          aria-busy={isLoading || !heroImageLoaded}
-          aria-label="Loading profile image"
-        />
-      ) : null}
-      {hasBackdrop ? (
-        <div key={backdropUrl} className="absolute inset-0 z-[2]">
-          <RemoteImage
+    <div className={CAST_DIALOG_HERO_SHELL_CLASS}>
+      <div className="absolute inset-0 bg-zinc-900" aria-hidden />
+      <div
+        className={`absolute inset-0 z-[1] ${CAST_DIALOG_HERO_MEDIA_MASK_CLASS}`}
+      >
+        {showHeroPlaceholder ? (
+          <div
+            className={`absolute inset-0 ${CARD_PLACEHOLDER_BG} ${
+              isLoading || !hasBackdrop ? "animate-pulse" : ""
+            }`}
+            aria-busy={isLoading || !heroImageLoaded}
+            aria-label="Loading profile image"
+          />
+        ) : null}
+        {hasBackdrop ? (
+          <ResponsiveRemoteImage
+            key={backdropUrl}
             src={backdropUrl}
             alt={title}
             fill
-            sizes="(max-width: 1024px) 100vw, 80vw"
-            quality={IMAGE_QUALITY.PERSON_DIALOG_HERO}
+            sizes={IMAGE_SIZES.CAST_DIALOG_HERO}
             priority
             className={`object-cover object-center transition-opacity duration-300 ${
               heroImageLoaded ? "opacity-100" : "opacity-0"
@@ -63,15 +71,9 @@ export default function CastDialogHeader({
             fallbackText=""
             errorText=""
             onLoad={() => setHeroImageLoaded(true)}
-            onLoadingComplete={() => setHeroImageLoaded(true)}
           />
-        </div>
-      ) : null}
-
-      <div
-        className="pointer-events-none absolute inset-0 z-[3] bg-gradient-to-t from-zinc-900 via-zinc-900/35 to-transparent"
-        aria-hidden
-      />
+        ) : null}
+      </div>
 
       <div className="relative z-[4] flex h-full items-end justify-start pb-8 sm:pb-12 md:pb-16 px-4 sm:px-8 md:px-12 lg:px-16">
         <div className="w-full max-w-full lg:flex lg:items-center lg:gap-3">

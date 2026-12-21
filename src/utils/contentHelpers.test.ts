@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildWatchUrl,
   getContentRating,
+  sanitizeInternalRedirectPath,
   truncateText,
 } from "./contentHelpers";
 import type { Movie } from "@/types/movie";
@@ -48,12 +49,26 @@ describe("contentHelpers", () => {
     expect(buildWatchUrl(42, "SCENE")).toBe("/watch?id=42&type=SCENE");
   });
 
-  it("omits dialog query params when building watch urls", () => {
+  it("carries dialog query params through watch for back-navigation restore", () => {
     expect(
       buildWatchUrl(9, "MOVIE", {
         from: "/browse",
-        search: "?title=abc&cast=xyz&q=hello",
+        search: "?title=abc&cast=xyz&q=hello&from=https://evil.example",
       }),
-    ).toBe("/watch?id=9&type=MOVIE&from=%2Fbrowse&q=hello");
+    ).toBe(
+      "/watch?id=9&type=MOVIE&from=%2Fbrowse&title=abc&cast=xyz&q=hello",
+    );
+  });
+
+  it("sanitizes internal redirect paths", () => {
+    expect(sanitizeInternalRedirectPath("/browse/movies?genre=action")).toBe(
+      "/browse/movies?genre=action",
+    );
+    expect(sanitizeInternalRedirectPath("https://evil.example")).toBeNull();
+    expect(sanitizeInternalRedirectPath("//evil.example")).toBeNull();
+    expect(sanitizeInternalRedirectPath("/\\evil.example")).toBeNull();
+    expect(sanitizeInternalRedirectPath("javascript:alert(1)")).toBeNull();
+    expect(sanitizeInternalRedirectPath("/browse\nSet-Cookie:a=b")).toBeNull();
+    expect(sanitizeInternalRedirectPath("")).toBeNull();
   });
 });

@@ -19,9 +19,10 @@ export function useTaxonomies(enabled: boolean = true) {
     queryKey: queryKeys.taxonomies,
     staleTime: STALE_TIMES.CONTENT,
     enabled,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data } = await customAxios.get<TaxonomiesResponse>(
         requests.fetchTaxonomies(),
+        { signal },
       );
       return normalizeTaxonomies(data.data);
     },

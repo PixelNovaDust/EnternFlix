@@ -2,6 +2,12 @@ export type PreviewSessionOwner = "banner" | "card" | "title-dialog";
 
 type Listener = () => void;
 
+const OWNER_PRIORITY: Record<PreviewSessionOwner, number> = {
+  banner: 0,
+  card: 1,
+  "title-dialog": 2,
+};
+
 let activeOwner: PreviewSessionOwner | null = null;
 const listeners = new Set<Listener>();
 
@@ -20,6 +26,9 @@ export function claimPreviewSession(
   if (activeOwner === owner) return true;
   if (activeOwner !== null) {
     if (!options?.preempt) return false;
+    if (OWNER_PRIORITY[owner] <= OWNER_PRIORITY[activeOwner]) {
+      return false;
+    }
     activeOwner = owner;
     notify();
     return true;

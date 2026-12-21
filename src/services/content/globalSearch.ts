@@ -35,6 +35,7 @@ export async function fetchGlobalSearch(
   options: GlobalSearchFilterParams & {
     page?: number;
     size?: number;
+    signal?: AbortSignal;
   },
 ): Promise<GlobalSearchResult> {
   const page = options.page ?? 1;
@@ -56,7 +57,11 @@ export async function fetchGlobalSearch(
       sort: options.sort,
       direction: options.direction,
     }),
-    { _suppressNetworkErrorLog: true, _suppressServerErrorLog: true },
+    {
+      _suppressNetworkErrorLog: true,
+      _suppressServerErrorLog: true,
+      signal: options.signal,
+    },
   );
 
   const payload = data.data;

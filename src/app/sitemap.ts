@@ -5,7 +5,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
 
   const staticPaths = [
-    "/",
     "/browse",
     "/browse/movies",
     "/browse/tv-shows",
@@ -17,7 +16,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: getAbsoluteUrl(path),
     lastModified: now,
     changeFrequency: "daily",
-    priority: path === "/" || path === "/browse" ? 1 : 0.7,
+    priority: path === "/browse" ? 1 : 0.7,
   }));
 
   return staticEntries;

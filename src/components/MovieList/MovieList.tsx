@@ -15,7 +15,9 @@ import { useMovieScroll } from "@/hooks/ui/useMovieScroll";
 import { useBodyOverflow } from "@/hooks/ui/useBodyOverflow";
 import { useHoverState } from "@/hooks/ui/useHoverState";
 import MovieListSkeleton from "@/components/MovieList/MovieListSkeleton";
+import QueryErrorState from "@/components/UI/QueryErrorState";
 import { getDiscoverExploreParams } from "@/services/content/exploreContent";
+import { MOVIE_LIST_CARD_TRACK_HEIGHT_CLASS } from "@/components/MovieList/movieListRowLayout";
 
 const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -25,8 +27,7 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
   const [showExploreButton, setShowExploreButton] = useState(false);
   const [isCompactViewport, setIsCompactViewport] = useState(false);
 
-  const { data: response, error, isLoading, refetch, isFetching } =
-    useDiscoverRow(hookName);
+  const { data: response, error, isLoading, refetch } = useDiscoverRow(hookName);
   const isDialogOpen = useDialogIsOpen();
   const { openExploreDialog, openInfoDialog } = useDialogActions();
 
@@ -130,9 +131,10 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
     return null;
   }
 
-  const rowPending = isLoading && movies.length === 0;
+  const showRowError = movies.length === 0 && Boolean(error) && !isLoading;
+  const showRowSkeleton = movies.length === 0 && isLoading && !error;
 
-  if (rowPending) {
+  if (showRowSkeleton) {
     return <MovieListSkeleton title={title} />;
   }
 
@@ -150,22 +152,16 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
     </div>
   );
 
-  if (error) {
+  if (showRowError) {
     return (
       <div className="mt-4 space-y-4 relative overflow-visible">
         {rowHeader}
-        <div className="px-4 md:px-12 py-6">
-          <p className="text-white/70 text-sm mb-3" role="status">
-            Could not load {title}. Check your connection and try again.
-          </p>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-            className="text-sm font-medium text-white bg-white/10 hover:bg-white/15 px-4 py-2 rounded transition-colors disabled:opacity-50"
-          >
-            {isFetching ? "Retrying…" : "Retry"}
-          </button>
+        <div className="px-3 sm:px-4 md:px-12">
+          <QueryErrorState
+            compact
+            message="Could not load titles for this row."
+            onRetry={() => void refetch()}
+          />
         </div>
       </div>
     );
@@ -175,9 +171,14 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
     return (
       <div className="mt-4 space-y-4 relative overflow-visible">
         {rowHeader}
-        <p className="px-4 md:px-12 text-white/50 text-sm py-4" role="status">
-          No titles in this row right now.
-        </p>
+        <div
+          className={`flex min-w-0 items-center px-3 sm:px-4 md:px-12 ${MOVIE_LIST_CARD_TRACK_HEIGHT_CLASS}`}
+          role="status"
+        >
+          <p className="text-white/50 text-sm">
+            No titles in this row right now.
+          </p>
+        </div>
       </div>
     );
   }

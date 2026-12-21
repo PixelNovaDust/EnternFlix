@@ -57,7 +57,7 @@ describe("usePlayback", () => {
     );
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.streaming.masterPlaylist).toBe(
-      "movies/abc/master.m3u8",
+      "https://cdn.test.local/movies/abc/master.m3u8",
     );
     expect(result.current.data?.durationSec).toBe(120);
   });

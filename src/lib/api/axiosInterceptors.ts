@@ -20,7 +20,7 @@ interface TimedAxiosRequestConfig extends InternalAxiosRequestConfig {
 export function configureRequestInterceptor(instance: AxiosInstance): void {
   instance.interceptors.request.use(
     (config: TimedAxiosRequestConfig) => {
-      config._startMs = Date.now();
+      config._startMs = performance.now();
       return config;
     },
     (error: AxiosError) => {
@@ -40,10 +40,10 @@ export function configureResponseInterceptor(
     (response) => {
       const cfg = response.config as TimedAxiosRequestConfig;
       if (cfg._startMs !== undefined) {
-        const elapsed = Date.now() - cfg._startMs;
+        const elapsed = performance.now() - cfg._startMs;
         if (elapsed > HTTP.SLOW_REQUEST_THRESHOLD_MS) {
           logger.warn(
-            `[${apiName}] slow request ${elapsed}ms`,
+            `[${apiName}] slow request ${Math.round(elapsed)}ms`,
             cfg.method?.toUpperCase(),
             cfg.url,
           );
@@ -52,6 +52,9 @@ export function configureResponseInterceptor(
       return response;
     },
     (error: AxiosError) => {
+      if (error.code === "ERR_CANCELED") {
+        return Promise.reject(error);
+      }
       const cfg = error.config as TimedAxiosRequestConfig | undefined;
       const status = error.response?.status;
       if (status && status >= 500) {
@@ -62,8 +65,15 @@ export function configureResponseInterceptor(
             cfg?.url,
           );
         } else {
+          const elapsed =
+            cfg?._startMs !== undefined
+              ? `${Math.round(performance.now() - cfg._startMs)}ms`
+              : undefined;
           logger.error(
-            `[${apiName}] Something went wrong on our side. Please try again later.`,
+            `[${apiName}] Server error ${status}`,
+            cfg?.method?.toUpperCase(),
+            cfg?.url,
+            elapsed,
           );
         }
       } else if (status === 401 || status === 403) {

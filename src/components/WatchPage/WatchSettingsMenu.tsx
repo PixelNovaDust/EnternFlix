@@ -241,9 +241,13 @@ export function WatchSettingsPanel({
     <div
       id={menuId}
       role="menu"
+      tabIndex={-1}
       aria-label={menuLabel}
       className={SETTINGS_PANEL_CLASS}
       onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") e.stopPropagation();
+      }}
     >
       <div key={view} className={navAnimClass}>
         {view === "quality" && (
@@ -418,6 +422,7 @@ export const WatchSettingsHoverZone = forwardRef<
   ref,
 ) {
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- hover/click wrapper around native toggle button
     <div
       ref={ref}
       className="relative"
@@ -442,7 +447,14 @@ export const WatchSettingsHoverZone = forwardRef<
         aria-expanded={open}
         aria-haspopup="menu"
         aria-controls={open ? menuId : undefined}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (open) {
+            onClose();
+          } else {
+            onOpenChange(true);
+          }
+        }}
         className={WATCH_GEAR_BTN_CLASS}
       >
         <SettingsIcon />
@@ -463,6 +475,8 @@ export function useWatchSettingsDismiss(
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
         if (view !== "root") {
           onNavigate("root");
           return;
@@ -471,8 +485,19 @@ export function useWatchSettingsDismiss(
       }
     };
 
+    const onPointerDown = (event: PointerEvent) => {
+      const root = rootRef.current;
+      if (root && event.target instanceof Node && !root.contains(event.target)) {
+        onOpenChange(false);
+      }
+    };
+
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [open, view, rootRef, onOpenChange, onNavigate]);
 }
 
@@ -485,10 +510,25 @@ export function useWatchMenuDismiss(
     if (!open) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onOpenChange(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onOpenChange(false);
+      }
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      const root = rootRef.current;
+      if (root && event.target instanceof Node && !root.contains(event.target)) {
+        onOpenChange(false);
+      }
     };
 
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [open, rootRef, onOpenChange]);
 }

@@ -131,14 +131,16 @@ export default function MovieCardHoverOverlay({
         ["--hover-nudge-x" as string]: `${hoverNudgeX}px`,
       }}
     >
-      <div
-        className="relative w-full h-full rounded-md overflow-hidden cursor-pointer"
-        role="button"
-        tabIndex={0}
-        aria-label={`Open details for ${data?.title || "this title"}`}
-        onClickCapture={handleOpenTitleUnlessInteractive}
-        onKeyDown={(e) => handleKeyPress(e, () => handleOpenTitleUnlessInteractive(e))}
-      >
+      <div className="relative w-full h-full rounded-md overflow-hidden">
+        <button
+          type="button"
+          aria-label={`Open details for ${data?.title || "this title"}`}
+          onClick={handleOpenTitleUnlessInteractive}
+          onKeyDown={(e) =>
+            handleKeyPress(e, () => handleOpenTitleUnlessInteractive(e))
+          }
+          className="absolute inset-0 z-10 h-full w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/80"
+        />
         <RemoteImage
           className={`object-cover object-center w-full h-full rounded-md transition-opacity duration-[1500ms] ease-in-out ${
             showPreviewVisual ? "opacity-0" : "opacity-100"
@@ -168,7 +170,7 @@ export default function MovieCardHoverOverlay({
 
         <PreviewControlsHitArea
           data-prevent-title-open
-          className="absolute bottom-2 sm:bottom-3 right-2 sm:right-3"
+          className="absolute bottom-2 sm:bottom-3 right-2 sm:right-3 z-30"
         >
           <PreviewPlaybackControls
             variant="card"

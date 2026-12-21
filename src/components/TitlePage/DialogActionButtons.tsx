@@ -27,15 +27,24 @@ function DialogActionButtons({
     if (!contentId) return;
     const pathname =
       typeof window === "undefined" ? "/" : window.location.pathname;
-    const currentParams =
-      typeof window === "undefined" ? "" : window.location.search;
+    const restoreParams = new URLSearchParams(
+      (typeof window === "undefined"
+        ? ""
+        : window.location.search
+      ).replace(/^\?/, ""),
+    );
+    if (!restoreParams.get("title")) {
+      restoreParams.set("title", String(contentId));
+    }
 
     prefetchWatchPlayback(contentId, contentType);
     void lockWatchLandscapeOrientation();
     navigateWithTransition(
       buildWatchUrl(contentId, contentType, {
         from: pathname,
-        search: currentParams,
+        search: restoreParams.toString()
+          ? `?${restoreParams.toString()}`
+          : "",
       }),
       dismissAllDialogs,
       { delayMs: 0 },

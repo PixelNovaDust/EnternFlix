@@ -11,7 +11,7 @@ function parseCsv(value) {
 }
 
 /** Keep in sync with `IMAGE_QUALITY` in `src/constants/images.ts`. */
-const REQUIRED_IMAGE_QUALITIES = [70, 75, 82, 85, 90];
+const REQUIRED_IMAGE_QUALITIES = [70, 75, 82, 85, 90, 95];
 
 function parseImageQualities(value, fallback = REQUIRED_IMAGE_QUALITIES) {
   const parsed = parseCsv(value)

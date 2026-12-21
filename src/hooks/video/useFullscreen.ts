@@ -26,16 +26,28 @@ export function useFullscreen(containerRef: RefObject<HTMLElement | null>) {
   }, []);
 
   const toggleFullscreen = useCallback(async () => {
-    if (!document.fullscreenElement) {
-      await containerRef.current?.requestFullscreen();
-    } else {
-      await document.exitFullscreen();
+    try {
+      if (!document.fullscreenElement) {
+        const el = containerRef.current;
+        if (el?.requestFullscreen) {
+          await el.requestFullscreen();
+        } else {
+          const video = el?.querySelector("video") as
+            | (HTMLVideoElement & { webkitEnterFullscreen?: () => void })
+            | null;
+          video?.webkitEnterFullscreen?.();
+        }
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // ignore permission / browser-blocked fullscreen transitions
     }
   }, [containerRef]);
 
   const exitFullscreen = useCallback(() => {
     if (document.fullscreenElement) {
-      document.exitFullscreen();
+      void document.exitFullscreen().catch(() => {});
     }
   }, []);
 

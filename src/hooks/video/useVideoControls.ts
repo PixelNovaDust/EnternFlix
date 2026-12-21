@@ -21,16 +21,11 @@ export function useVideoControls() {
   const seekTo = useCallback((rawTime: number) => {
     const video = videoRef.current;
     if (!video || !Number.isFinite(rawTime)) return;
-    const maxTime =
-      Number.isFinite(video.duration) && video.duration > 0
-        ? video.duration
-        : rawTime;
-    const target = Math.max(0, Math.min(rawTime, maxTime - 0.1));
-    if (typeof video.fastSeek === "function") {
-      video.fastSeek(target);
-    } else {
-      video.currentTime = target;
-    }
+    const hasDuration =
+      Number.isFinite(video.duration) && video.duration > 0;
+    const upperBound = hasDuration ? Math.max(0, video.duration - 0.1) : rawTime;
+    const target = Math.max(0, Math.min(rawTime, upperBound));
+    video.currentTime = target;
   }, []);
 
   const handleSeek = useCallback(
@@ -63,6 +58,7 @@ export function useVideoControls() {
       if (videoRef.current) {
         const clampedVolume = clampVolume(newVolume);
         videoRef.current.volume = clampedVolume;
+        videoRef.current.muted = clampedVolume === 0;
         setVolume(clampedVolume);
         if (clampedVolume === 0) {
           setIsMuted(true);

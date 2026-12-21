@@ -52,6 +52,7 @@ function isAllowedImageHostname(hostname: string): boolean {
 export function isNextImageOptimizable(src: string): boolean {
   const trimmed = src.trim();
   if (!trimmed) return false;
+  if (trimmed.startsWith("//")) return false;
   if (trimmed.startsWith("/")) return true;
   if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return false;
   if (!/^https?:\/\//.test(trimmed)) return false;

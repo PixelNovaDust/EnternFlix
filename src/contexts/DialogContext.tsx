@@ -132,9 +132,45 @@ export function resetDialogRestorationGuard(): void {
 function useDialogManagerState(): DialogManagerValue {
   const [dialogStack, setDialogStack] = useState<DialogState[]>([]);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const dialogStackRef = useRef<DialogState[]>(dialogStack);
+  const isTransitioningRef = useRef(isTransitioning);
+  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const transitionQueueRef = useRef(createDialogTransitionQueue());
   const inFlightDialogOpenRef = useRef<InFlightDialogOpen | null>(null);
+  const hasSyncedQueryOnceRef = useRef(false);
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    dialogStackRef.current = dialogStack;
+  }, [dialogStack]);
+
+  useEffect(() => {
+    isTransitioningRef.current = isTransitioning;
+  }, [isTransitioning]);
+
+  const clearTransitionTimer = useCallback(() => {
+    if (transitionTimerRef.current !== null) {
+      clearTimeout(transitionTimerRef.current);
+      transitionTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleTransition = useCallback(
+    (fn: () => void, delayMs: number) => {
+      clearTransitionTimer();
+      transitionTimerRef.current = setTimeout(() => {
+        transitionTimerRef.current = null;
+        fn();
+      }, delayMs);
+    },
+    [clearTransitionTimer],
+  );
+
+  useEffect(() => {
+    return () => {
+      clearTransitionTimer();
+    };
+  }, [clearTransitionTimer]);
 
   const clearInFlightIf = useCallback(
     (kind: InFlightDialogOpen["kind"], id: string) => {
@@ -158,6 +194,7 @@ function useDialogManagerState(): DialogManagerValue {
     ) => {
       if (typeof window === "undefined") return;
 
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       const url = new URL(window.location.href);
       url.searchParams.delete("title");
       url.searchParams.delete("cast");
@@ -172,6 +209,7 @@ function useDialogManagerState(): DialogManagerValue {
       }
 
       const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+      if (nextUrl === currentUrl) return;
       window.history.replaceState(window.history.state, "", nextUrl);
     },
     [],
@@ -181,10 +219,16 @@ function useDialogManagerState(): DialogManagerValue {
 
   useEffect(() => {
     if (dialogStack.length === 0) {
+      // Do not strip incoming deep-link query params before restoration runs.
+      if (!hasSyncedQueryOnceRef.current) {
+        hasSyncedQueryOnceRef.current = true;
+        return;
+      }
       syncDialogQueryParams({ kind: "none" });
       return;
     }
 
+    hasSyncedQueryOnceRef.current = true;
     const topDialog = dialogStack[dialogStack.length - 1];
     if (!topDialog?.isOpen) {
       return;
@@ -220,7 +264,7 @@ function useDialogManagerState(): DialogManagerValue {
       discoverContent?: string,
       isPaginationEnabled: boolean = false,
     ) => {
-      setDialogStack([
+      const next: DialogState[] = [
         {
           type: "explore",
           isOpen: true,
@@ -231,18 +275,22 @@ function useDialogManagerState(): DialogManagerValue {
           discoverContent,
           isPaginationEnabled,
         },
-      ]);
+      ];
+      dialogStackRef.current = next;
+      setDialogStack(next);
     },
     [],
   );
 
   const finishTransition = useCallback(() => {
+    isTransitioningRef.current = false;
     setIsTransitioning(false);
   }, []);
 
   const pushExploreLayer = useCallback(
     (layer: DialogState) => {
-      if (dialogStack.length > 0) {
+      if (dialogStackRef.current.length > 0) {
+        isTransitioningRef.current = true;
         setIsTransitioning(true);
 
         setDialogStack((prev) => {
@@ -253,18 +301,24 @@ function useDialogManagerState(): DialogManagerValue {
               isOpen: false,
             };
           }
+          dialogStackRef.current = updated;
           return updated;
         });
 
-        setTimeout(() => {
-          setDialogStack((prev) => [...prev, layer]);
+        scheduleTransition(() => {
+          setDialogStack((prev) => {
+            const next = [...prev, layer];
+            dialogStackRef.current = next;
+            return next;
+          });
           finishTransition();
         }, DIALOG_STACK_PUSH_MS);
       } else {
+        dialogStackRef.current = [layer];
         setDialogStack([layer]);
       }
     },
-    [dialogStack.length, finishTransition],
+    [finishTransition, scheduleTransition],
   );
 
   const openSearchExploreDialog = useCallback(
@@ -288,6 +342,7 @@ function useDialogManagerState(): DialogManagerValue {
         return;
       }
 
+      dialogStackRef.current = [exploreLayer];
       setDialogStack([exploreLayer]);
     },
     [pushExploreLayer],
@@ -299,15 +354,39 @@ function useDialogManagerState(): DialogManagerValue {
     transitionQueueRef.current.flush();
   }, [dialogStack, isTransitioning]);
 
+  const replaceDialogRef = useRef<
+    (newDialog: DialogState, onComplete?: () => void, fromQueue?: boolean) => void
+  >(() => {});
+  const openInfoDialogRef = useRef<
+    (
+      titleId: string,
+      zIndex?: number,
+      options?: OpenInfoDialogOptions,
+      fromQueue?: boolean,
+    ) => void
+  >(() => {});
+  const openCastDialogRef = useRef<
+    (
+      castId: string,
+      castName: string,
+      backdropUrl?: string,
+      zIndex?: number,
+      options?: OpenCastDialogOptions,
+      fromQueue?: boolean,
+    ) => void
+  >(() => {});
+  const closeDialogRef = useRef<(fromQueue?: boolean) => void>(() => {});
+
   const replaceDialog = useCallback(
     (newDialog: DialogState, onComplete?: () => void, fromQueue = false) => {
-      if (isTransitioning && !fromQueue) {
+      if (isTransitioningRef.current && !fromQueue) {
         transitionQueueRef.current.enqueue(() =>
-          replaceDialog(newDialog, onComplete, true),
+          replaceDialogRef.current(newDialog, onComplete, true),
         );
         return;
       }
 
+      isTransitioningRef.current = true;
       setIsTransitioning(true);
 
       setDialogStack((prev) => {
@@ -318,20 +397,22 @@ function useDialogManagerState(): DialogManagerValue {
             isOpen: false,
           };
         }
+        dialogStackRef.current = updated;
         return updated;
       });
 
-      setTimeout(() => {
+      scheduleTransition(() => {
         setDialogStack((prev) => {
           const updated = [...prev];
           updated[updated.length - 1] = { ...newDialog, isOpen: true };
+          dialogStackRef.current = updated;
           return updated;
         });
         finishTransition();
         onComplete?.();
       }, DIALOG_LAYER_TRANSITION_MS);
     },
-    [finishTransition, isTransitioning],
+    [finishTransition, scheduleTransition],
   );
 
   const openInfoDialog = useCallback(
@@ -341,20 +422,21 @@ function useDialogManagerState(): DialogManagerValue {
       options?: OpenInfoDialogOptions,
       fromQueue = false,
     ) => {
+      const stack = dialogStackRef.current;
       if (
         isDuplicateDialogOpen({
           kind: "info",
           id: titleId,
-          stack: dialogStack,
+          stack,
           inFlight: inFlightDialogOpenRef.current,
         })
       ) {
         return;
       }
 
-      if (isTransitioning && !fromQueue) {
+      if (isTransitioningRef.current && !fromQueue) {
         transitionQueueRef.current.enqueue(() =>
-          openInfoDialog(titleId, zIndex, options, true),
+          openInfoDialogRef.current(titleId, zIndex, options, true),
         );
         return;
       }
@@ -377,19 +459,16 @@ function useDialogManagerState(): DialogManagerValue {
         zIndex,
       };
 
-      if (dialogStack.length > 0) {
-        const top = dialogStack[dialogStack.length - 1];
-        if (
-          top.type === "info" &&
-          top.isOpen &&
-          top.titleId !== titleId
-        ) {
-          replaceDialog(infoLayer, () => {
+      if (stack.length > 0) {
+        const top = stack[stack.length - 1];
+        if (top.type === "info" && top.isOpen && top.titleId !== titleId) {
+          replaceDialogRef.current(infoLayer, () => {
             clearInFlightIf("info", titleId);
           });
           return;
         }
 
+        isTransitioningRef.current = true;
         setIsTransitioning(true);
 
         setDialogStack((prev) => {
@@ -400,27 +479,26 @@ function useDialogManagerState(): DialogManagerValue {
               isOpen: false,
             };
           }
+          dialogStackRef.current = updated;
           return updated;
         });
 
-        setTimeout(() => {
-          setDialogStack((prev) => [...prev, infoLayer]);
+        scheduleTransition(() => {
+          setDialogStack((prev) => {
+            const next = [...prev, infoLayer];
+            dialogStackRef.current = next;
+            return next;
+          });
           finishTransition();
           clearInFlightIf("info", titleId);
         }, DIALOG_STACK_PUSH_MS);
       } else {
+        dialogStackRef.current = [infoLayer];
         setDialogStack([infoLayer]);
         clearInFlightIf("info", titleId);
       }
     },
-    [
-      clearInFlightIf,
-      dialogStack,
-      finishTransition,
-      isTransitioning,
-      queryClient,
-      replaceDialog,
-    ],
+    [clearInFlightIf, finishTransition, queryClient, scheduleTransition],
   );
 
   const openCastDialog = useCallback(
@@ -432,20 +510,28 @@ function useDialogManagerState(): DialogManagerValue {
       options?: OpenCastDialogOptions,
       fromQueue = false,
     ) => {
+      const stack = dialogStackRef.current;
       if (
         isDuplicateDialogOpen({
           kind: "cast",
           id: castId,
-          stack: dialogStack,
+          stack,
           inFlight: inFlightDialogOpenRef.current,
         })
       ) {
         return;
       }
 
-      if (isTransitioning && !fromQueue) {
+      if (isTransitioningRef.current && !fromQueue) {
         transitionQueueRef.current.enqueue(() =>
-          openCastDialog(castId, castName, backdropUrl, zIndex, options, true),
+          openCastDialogRef.current(
+            castId,
+            castName,
+            backdropUrl,
+            zIndex,
+            options,
+            true,
+          ),
         );
         return;
       }
@@ -469,7 +555,8 @@ function useDialogManagerState(): DialogManagerValue {
         zIndex,
       };
 
-      if (dialogStack.length > 0) {
+      if (stack.length > 0) {
+        isTransitioningRef.current = true;
         setIsTransitioning(true);
 
         setDialogStack((prev) => {
@@ -480,25 +567,34 @@ function useDialogManagerState(): DialogManagerValue {
               isOpen: false,
             };
           }
+          dialogStackRef.current = updated;
           return updated;
         });
 
-        setTimeout(() => {
-          setDialogStack((prev) => [...prev, castLayer]);
+        scheduleTransition(() => {
+          setDialogStack((prev) => {
+            const next = [...prev, castLayer];
+            dialogStackRef.current = next;
+            return next;
+          });
           finishTransition();
           clearInFlightIf("cast", castId);
         }, DIALOG_STACK_PUSH_MS);
       } else {
+        dialogStackRef.current = [castLayer];
         setDialogStack([castLayer]);
         clearInFlightIf("cast", castId);
       }
     },
-    [clearInFlightIf, dialogStack, finishTransition, isTransitioning, queryClient],
+    [clearInFlightIf, finishTransition, queryClient, scheduleTransition],
   );
 
   const goBack = useCallback(() => {
-    if (isTransitioning || dialogStack.length === 0) return;
+    if (isTransitioningRef.current || dialogStackRef.current.length === 0) {
+      return;
+    }
 
+    isTransitioningRef.current = true;
     setIsTransitioning(true);
 
     setDialogStack((prev) => {
@@ -509,10 +605,11 @@ function useDialogManagerState(): DialogManagerValue {
           isOpen: false,
         };
       }
+      dialogStackRef.current = updated;
       return updated;
     });
 
-    setTimeout(() => {
+    scheduleTransition(() => {
       setDialogStack((prev) => {
         const updated = prev.slice(0, -1);
         if (updated.length > 0) {
@@ -521,51 +618,69 @@ function useDialogManagerState(): DialogManagerValue {
             isOpen: true,
           };
         }
+        dialogStackRef.current = updated;
         return updated;
       });
       finishTransition();
     }, DIALOG_LAYER_TRANSITION_MS);
-  }, [dialogStack.length, finishTransition, isTransitioning]);
+  }, [finishTransition, scheduleTransition]);
 
-  const closeDialog = useCallback(() => {
-    if (isTransitioning) {
-      transitionQueueRef.current.enqueue(() => closeDialog());
-      return;
-    }
-
-    setIsTransitioning(true);
-
-    setDialogStack((prev) => {
-      const updated = [...prev];
-      if (updated.length > 0) {
-        updated[updated.length - 1] = {
-          ...updated[updated.length - 1],
-          isOpen: false,
-        };
+  const closeDialog = useCallback(
+    (fromQueue = false) => {
+      if (isTransitioningRef.current && !fromQueue) {
+        transitionQueueRef.current.enqueue(() => closeDialogRef.current(true));
+        return;
       }
-      return updated;
-    });
 
-    setTimeout(() => {
-      setDialogStack([]);
-      inFlightDialogOpenRef.current = null;
-      finishTransition();
-    }, DIALOG_LAYER_TRANSITION_MS);
-  }, [finishTransition, isTransitioning]);
+      isTransitioningRef.current = true;
+      setIsTransitioning(true);
+
+      setDialogStack((prev) => {
+        const updated = [...prev];
+        if (updated.length > 0) {
+          updated[updated.length - 1] = {
+            ...updated[updated.length - 1],
+            isOpen: false,
+          };
+        }
+        dialogStackRef.current = updated;
+        return updated;
+      });
+
+      scheduleTransition(() => {
+        dialogStackRef.current = [];
+        setDialogStack([]);
+        inFlightDialogOpenRef.current = null;
+        finishTransition();
+      }, DIALOG_LAYER_TRANSITION_MS);
+    },
+    [finishTransition, scheduleTransition],
+  );
 
   const hasBackNavigation = dialogStack.length > 1;
 
-  const openInfoDialogRef = useRef(openInfoDialog);
-  openInfoDialogRef.current = openInfoDialog;
-  const openCastDialogRef = useRef(openCastDialog);
-  openCastDialogRef.current = openCastDialog;
   const openExploreDialogRef = useRef(openExploreDialog);
-  openExploreDialogRef.current = openExploreDialog;
   const openSearchExploreDialogRef = useRef(openSearchExploreDialog);
-  openSearchExploreDialogRef.current = openSearchExploreDialog;
+
+  useEffect(() => {
+    replaceDialogRef.current = replaceDialog;
+    openInfoDialogRef.current = openInfoDialog;
+    openCastDialogRef.current = openCastDialog;
+    closeDialogRef.current = closeDialog;
+    openExploreDialogRef.current = openExploreDialog;
+    openSearchExploreDialogRef.current = openSearchExploreDialog;
+  }, [
+    replaceDialog,
+    openInfoDialog,
+    openCastDialog,
+    closeDialog,
+    openExploreDialog,
+    openSearchExploreDialog,
+  ]);
 
   useEffect(() => {
     if (pathname === "/watch") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- close open dialogs when navigating to watch route
       setDialogStack((prev) => (prev.length === 0 ? prev : []));
       setIsTransitioning(false);
       return;
@@ -650,11 +765,14 @@ function useDialogManagerState(): DialogManagerValue {
   }, [searchParams, pathname, dialogStack]);
 
   const dismissAllDialogs = useCallback(() => {
+    clearTransitionTimer();
     transitionQueueRef.current.clear();
     inFlightDialogOpenRef.current = null;
+    dialogStackRef.current = [];
+    isTransitioningRef.current = false;
     setDialogStack([]);
     setIsTransitioning(false);
-  }, []);
+  }, [clearTransitionTimer]);
 
   return {
     dialogState: currentDialog,

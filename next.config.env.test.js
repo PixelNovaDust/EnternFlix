@@ -3,9 +3,9 @@ import { parseImageQualities, readNextConfigEnv } from "./next.config.env.js";
 
 describe("next.config.env", () => {
   it("parseImageQualities reads csv from env and always merges app qualities", () => {
-    expect(parseImageQualities("70,75,90")).toEqual([70, 75, 82, 85, 90]);
-    expect(parseImageQualities("75,90")).toEqual([70, 75, 82, 85, 90]);
-    expect(parseImageQualities("")).toEqual([70, 75, 82, 85, 90]);
+    expect(parseImageQualities("70,75,90")).toEqual([70, 75, 82, 85, 90, 95]);
+    expect(parseImageQualities("75,90")).toEqual([70, 75, 82, 85, 90, 95]);
+    expect(parseImageQualities("")).toEqual([70, 75, 82, 85, 90, 95]);
   });
 
   it("readNextConfigEnv maps NEXT_PUBLIC_* keys", () => {
@@ -21,7 +21,7 @@ describe("next.config.env", () => {
     expect(env.imageHosts).toEqual(["a.example", "b.example"]);
     expect(env.imageRemoteHostWildcard).toBe("**.example");
     expect(env.cspExtraOrigins).toEqual(["https://*.example"]);
-    expect(env.imageQualities).toEqual([70, 75, 82, 85, 90]);
+    expect(env.imageQualities).toEqual([70, 75, 82, 85, 90, 95]);
 
     process.env = prev;
   });

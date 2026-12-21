@@ -56,6 +56,8 @@ export interface SearchFieldProps
   onSearchClick?: () => void;
   searchButtonLabel?: string;
   showClearButton?: boolean;
+  /** When set, the search submit control stays disabled until the trimmed value is long enough. */
+  minSearchLength?: number;
 }
 
 const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
@@ -66,6 +68,7 @@ const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
       onSearchClick,
       searchButtonLabel = "Search",
       showClearButton = true,
+      minSearchLength,
       value,
       onChange,
       ...rest
@@ -76,6 +79,12 @@ const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
       typeof value === "string"
         ? value.length > 0
         : value != null && String(value).length > 0;
+    const trimmedLength =
+      typeof value === "string"
+        ? value.trim().length
+        : String(value ?? "").trim().length;
+    const canSubmitSearch =
+      minSearchLength == null || trimmedLength >= minSearchLength;
 
     const handleClear = (event: MouseEvent<HTMLButtonElement>) => {
       event.preventDefault();
@@ -99,11 +108,11 @@ const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
         value={value}
         onChange={onChange}
         className={twMerge(
-          "gap-0 border-white/25 py-0 pl-0 pr-0 focus-within:border-white/40",
+          "gap-0 border border-white/25 py-0 pl-0 pr-0 focus-within:!border-white/45",
           className,
         )}
         inputClassName={twMerge(
-          "py-2 pl-2 pr-1 text-sm md:text-[14px] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
+          "py-2 pl-2.5 pr-0.5 text-sm md:text-[14px] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden",
           inputClassName,
         )}
         endAdornment={
@@ -120,9 +129,11 @@ const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
             ) : null}
             <button
               type="submit"
+              disabled={!canSubmitSearch}
               onClick={onSearchClick}
-              className="flex items-center border-l border-white/15 px-2.5 py-2 text-zinc-300 transition-colors hover:bg-white/5 hover:text-white focus:outline-none focus-visible:text-white md:px-3"
+              className="flex items-center px-2 py-2 text-zinc-400 transition-colors hover:text-white focus:outline-none focus-visible:text-white disabled:pointer-events-none disabled:opacity-40 md:px-2.5"
               aria-label={searchButtonLabel}
+              aria-disabled={!canSubmitSearch}
             >
               <SearchIcon className="h-4 w-4 md:h-[17px] md:w-[17px]" />
             </button>

@@ -2,29 +2,12 @@
 
 import type { ExploreDialogProps } from "@/types/components";
 import { useRef, useEffect, useMemo, useState, useCallback } from "react";
-import dynamic from "next/dynamic";
 import BaseDialog from "@/components/UI/BaseDialog";
+import MovieGrid from "@/components/UI/MovieGrid";
+import MovieGridSkeleton from "@/components/UI/MovieGridSkeleton";
+import PersonGrid from "@/components/People/PersonGrid";
+import QueryErrorState from "@/components/UI/QueryErrorState";
 import { DynamicDialogHeader as DialogHeader } from "@/utils/dynamicImports";
-
-const MovieGrid = dynamic(() => import("@/components/UI/MovieGrid"), {
-  ssr: false,
-  loading: () => (
-    <div
-      className="min-h-[40vh] animate-pulse rounded-md bg-zinc-800/40"
-      aria-hidden
-    />
-  ),
-});
-
-const PersonGrid = dynamic(() => import("@/components/People/PersonGrid"), {
-  ssr: false,
-  loading: () => (
-    <div
-      className="min-h-[32vh] animate-pulse rounded-md bg-zinc-800/40"
-      aria-hidden
-    />
-  ),
-});
 
 import { useInfiniteDiscover } from "@/hooks/api/useMovies";
 import { useInfiniteGlobalSearch } from "@/hooks/api/useInfiniteGlobalSearch";
@@ -67,6 +50,7 @@ export default function ExploreDialog({
 
   useEffect(() => {
     if (!isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset deferred grid mount when dialog closes
       setGridMounted(false);
       return;
     }
@@ -94,6 +78,8 @@ export default function ExploreDialog({
     hasNextPage,
     isFetchingNextPage,
     isLoading: isPaginationLoading,
+    isError: isPaginationError,
+    refetch: refetchPaginated,
   } = useInfiniteDiscover(
     discoverType || "latest",
     discoverContent,
@@ -106,6 +92,8 @@ export default function ExploreDialog({
     hasNextPage: hasNextSearchPage,
     isFetchingNextPage: isFetchingNextSearchPage,
     isLoading: isSearchLoading,
+    isError: isSearchError,
+    refetch: refetchSearch,
   } = useInfiniteGlobalSearch(searchFilters ?? emptyFilters, isOpen && isSearchExplore);
 
   const allMovies = useMemo(() => {
@@ -148,21 +136,35 @@ export default function ExploreDialog({
 
   const searchScope = searchData?.pages?.[0]?.scope;
 
-  const showPersonResults = Boolean(
-    isSearchExplore &&
-      performersInExplore &&
-      searchScope?.persons &&
-      allPersons.length > 0,
-  );
-  const showContentResults = Boolean(
-    !isSearchExplore || (searchScope?.contents && allMovies.length > 0),
-  );
-
   const effectiveHasNext = isSearchExplore ? hasNextSearchPage : hasNextPage;
   const effectiveFetchingNext = isSearchExplore
     ? isFetchingNextSearchPage
     : isFetchingNextPage;
   const effectiveLoading = isSearchExplore ? isSearchLoading : isPaginationLoading;
+  const effectiveError = isSearchExplore ? isSearchError : isPaginationError;
+  const effectiveRefetch = isSearchExplore ? refetchSearch : refetchPaginated;
+  const showExploreError =
+    (isPaginationEnabled || isSearchExplore) &&
+    effectiveError &&
+    !effectiveLoading &&
+    allMovies.length === 0 &&
+    allPersons.length === 0;
+
+  const personsExpectedInSearchExplore =
+    isSearchExplore &&
+    performersInExplore &&
+    searchScope?.persons !== false;
+  const showPersonResults = Boolean(
+    personsExpectedInSearchExplore &&
+      (allPersons.length > 0 ||
+        (effectiveLoading && allPersons.length === 0)),
+  );
+  const showContentResults = Boolean(
+    !isSearchExplore ||
+      ((searchScope?.contents ?? true) &&
+        (allMovies.length > 0 ||
+          (effectiveLoading && allMovies.length === 0))),
+  );
 
   useEffect(() => {
     const element = loadMoreRef.current;
@@ -249,7 +251,13 @@ export default function ExploreDialog({
           >
             {gridMounted ? (
               <div className="space-y-8 pb-6">
-                {showContentResults ? (
+                {showExploreError ? (
+                  <QueryErrorState
+                    message="Could not load this collection right now."
+                    onRetry={() => void effectiveRefetch()}
+                  />
+                ) : null}
+                {!showExploreError && showContentResults ? (
                   <MovieGrid
                     movies={allMovies}
                     onMovieClick={onMovieClick}
@@ -267,6 +275,7 @@ export default function ExploreDialog({
                       allMovies.length === 0 &&
                       !showPersonResults
                     }
+                    loadingSkeletonCount={3}
                   />
                 ) : null}
                 {showPersonResults ? (
@@ -276,6 +285,13 @@ export default function ExploreDialog({
                       onPersonClick={handlePersonClick}
                       eagerLoadCount={12}
                       virtualize={allPersons.length > 24}
+                      scrollElementRef={exploreScrollRef}
+                      isLoading={
+                        isSearchExplore &&
+                        effectiveLoading &&
+                        allPersons.length === 0
+                      }
+                      loadingSkeletonCount={3}
                     />
                   </section>
                 ) : null}
@@ -287,10 +303,7 @@ export default function ExploreDialog({
                 ) : null}
               </div>
             ) : (
-              <div
-                className="min-h-[40vh] animate-pulse rounded-md bg-zinc-800/40"
-                aria-hidden
-              />
+              <MovieGridSkeleton columns={4} fullWidth skeletonCount={3} />
             )}
             {gridMounted && (isPaginationEnabled || isSearchExplore) && effectiveHasNext && (
               <div ref={loadMoreRef} className="h-10" aria-hidden="true" />

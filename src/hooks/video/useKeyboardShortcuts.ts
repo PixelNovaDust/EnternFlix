@@ -9,6 +9,7 @@ interface KeyboardShortcutsProps {
   onBackward: () => void;
   onVolumeUp: () => void;
   onVolumeDown: () => void;
+  onToggleMute?: () => void;
   onToggleFullscreen: () => void;
   onEscape: () => void;
   onTriggerFeedback: (control: string) => void;
@@ -22,12 +23,28 @@ export function useKeyboardShortcuts({
   onBackward,
   onVolumeUp,
   onVolumeDown,
+  onToggleMute,
   onToggleFullscreen,
   onEscape,
   onTriggerFeedback,
 }: KeyboardShortcutsProps) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const target = e.target;
+      if (target instanceof HTMLElement) {
+        if (
+          target.isContentEditable ||
+          target.closest(
+            "input, textarea, select, [role='dialog'], [role='menu'], [data-progress-track]",
+          )
+        ) {
+          if (e.key !== KEYBOARD_SHORTCUTS.ESCAPE) return;
+        }
+      }
+
       const shortcuts = [
         KEYBOARD_SHORTCUTS.PLAY_PAUSE,
         KEYBOARD_SHORTCUTS.VOLUME_UP,
@@ -36,6 +53,8 @@ export function useKeyboardShortcuts({
         KEYBOARD_SHORTCUTS.SEEK_FORWARD,
         KEYBOARD_SHORTCUTS.FULLSCREEN,
         "F",
+        KEYBOARD_SHORTCUTS.MUTE,
+        "M",
         KEYBOARD_SHORTCUTS.ESCAPE,
       ];
 
@@ -69,6 +88,14 @@ export function useKeyboardShortcuts({
           onVolumeDown();
           break;
 
+        case KEYBOARD_SHORTCUTS.MUTE:
+        case "M":
+          if (onToggleMute) {
+            onTriggerFeedback("volume");
+            onToggleMute();
+          }
+          break;
+
         case KEYBOARD_SHORTCUTS.FULLSCREEN:
         case "F":
           onTriggerFeedback("fullscreen");
@@ -93,6 +120,7 @@ export function useKeyboardShortcuts({
     onBackward,
     onVolumeUp,
     onVolumeDown,
+    onToggleMute,
     onToggleFullscreen,
     onEscape,
     onTriggerFeedback,

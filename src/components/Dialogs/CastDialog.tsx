@@ -10,6 +10,7 @@ import { getImageUrl } from "@/utils/movieHelpers";
 import { useMemo, useEffect } from "react";
 import { siteConfig } from "@/config/site";
 import { useDialogActions } from "@/hooks/ui/useDialogManager";
+import QueryErrorState from "@/components/UI/QueryErrorState";
 import { globalSearchFiltersForMetadata } from "@/utils/metadataExploreFilters";
 import type { MetadataExploreKind } from "@/types/search";
 
@@ -23,10 +24,11 @@ export default function CastDialog({
   zIndex = 10000,
 }: CastDialogProps) {
   const { openSearchExploreDialog } = useDialogActions();
-  const { data: personData, isFetching } = usePerson(castId, isOpen);
+  const { data: personData, isFetching, isError, refetch } = usePerson(castId, isOpen);
   const detailLoading =
-    Boolean(personData?.seededFromList) ||
-    (isFetching && !isPersonDetailReady(personData));
+    !isError &&
+    (Boolean(personData?.seededFromList) ||
+      (isFetching && !isPersonDetailReady(personData)));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -59,7 +61,7 @@ export default function CastDialog({
       return getImageUrl(personData.profile);
     }
     return backdropUrl;
-  }, [personData?.backdrop, personData?.profile, backdropUrl]);
+  }, [personData, backdropUrl]);
 
   return (
     <BaseDialog
@@ -85,12 +87,21 @@ export default function CastDialog({
             gender={personData?.gender}
             roles={personData?.roles}
           />
-          <CastInfo
-            castName={castName}
-            personData={personData}
-            detailLoading={detailLoading}
-            onMetadataExplore={handleMetadataExplore}
-          />
+          {isError && !isPersonDetailReady(personData) ? (
+            <div className="px-6 py-8">
+              <QueryErrorState
+                message="Could not load performer details right now."
+                onRetry={() => void refetch()}
+              />
+            </div>
+          ) : (
+            <CastInfo
+              castName={castName}
+              personData={personData}
+              detailLoading={detailLoading}
+              onMetadataExplore={handleMetadataExplore}
+            />
+          )}
         </div>
       )}
     </BaseDialog>

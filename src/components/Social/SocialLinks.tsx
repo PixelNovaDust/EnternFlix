@@ -13,7 +13,10 @@ interface SocialLinksProps {
 
 function getPlatformIcon(platform: SocialPlatform): string | null {
   if (platform.logo) {
-    if (/^(data:|https?:\/\/)/.test(platform.logo)) return platform.logo;
+    if (/^(data:image\/(png|jpeg|jpg|webp|gif|svg\+xml)|https?:\/\/)/i.test(platform.logo)) {
+      return platform.logo;
+    }
+    if (/^data:/i.test(platform.logo)) return null;
     return `data:image/png;base64,${platform.logo}`;
   }
   if (platform.svg) {

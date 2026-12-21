@@ -5,6 +5,7 @@ import type { BaseDialogProps } from "@/types/components";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useVideo } from "@/contexts/VideoContext";
+import { lockBodyScroll } from "@/lib/dom/bodyScrollLock";
 
 export default function BaseDialog({
   isOpen,
@@ -21,57 +22,65 @@ export default function BaseDialog({
   const [isClosing, setIsClosing] = useState(false);
   const [isEntering, setIsEntering] = useState(false);
   const [shouldRender, setShouldRender] = useState(isOpen);
+  const [isMounted, setIsMounted] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedElementRef = useRef<HTMLElement | null>(null);
   const { pauseBanner, resumeBanner } = useVideo();
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- client-mount gate for createPortal hydration safety
+    setIsMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isClosing) return;
+    const timer = setTimeout(() => {
+      setShouldRender(false);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [isClosing]);
+
   const handleClose = useCallback(() => {
     setIsEntering(false);
     setIsClosing(true);
-    document.body.style.overflow = "unset";
-
     onClose();
-    setTimeout(() => {
-      setShouldRender(false);
-    }, 500);
   }, [onClose]);
 
   const handleBack = useCallback(() => {
     if (!onBack) return;
     setIsEntering(false);
     setIsClosing(true);
-    document.body.style.overflow = "unset";
     onBack();
-    setTimeout(() => {
-      setShouldRender(false);
-    }, 500);
   }, [onBack]);
 
   useEffect(() => {
     if (!isOpen) return;
     pauseBanner();
+    const unlock = lockBodyScroll();
     return () => {
+      unlock();
       resumeBanner();
     };
   }, [isOpen, pauseBanner, resumeBanner]);
 
   useEffect(() => {
     if (isOpen) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- keep portal mounted during open/close animation
       setShouldRender(true);
       setIsClosing(false);
-      document.body.style.overflow = "hidden";
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
+      let raf2: number | null = null;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
           setIsEntering(true);
         });
       });
+      return () => {
+        cancelAnimationFrame(raf1);
+        if (raf2 !== null) cancelAnimationFrame(raf2);
+      };
     } else if (shouldRender) {
       setIsEntering(false);
       setIsClosing(true);
-      document.body.style.overflow = "unset";
-      setTimeout(() => {
-        setShouldRender(false);
-      }, 500);
     }
   }, [isOpen, shouldRender]);
 
@@ -96,7 +105,7 @@ export default function BaseDialog({
   }, [isOpen, handleClose, handleBack, onBack]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !isMounted) return;
 
     previouslyFocusedElementRef.current =
       document.activeElement as HTMLElement | null;
@@ -109,7 +118,7 @@ export default function BaseDialog({
     return () => {
       previouslyFocusedElementRef.current?.focus();
     };
-  }, [isOpen]);
+  }, [isOpen, isMounted]);
 
   const handleDialogKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Tab") return;
@@ -132,7 +141,7 @@ export default function BaseDialog({
     }
   };
 
-  if (!shouldRender) return null;
+  if (!shouldRender || !isMounted) return null;
 
   return createPortal(
     <div

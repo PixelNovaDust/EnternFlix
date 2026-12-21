@@ -22,7 +22,7 @@ export default function Error({
     <NotFoundContent
       mode="error"
       statusCode={statusCode}
-      onRetry={() => window.location.reload()}
+      onRetry={() => reset()}
       onBeforeNavigate={() => reset()}
     />
   );

@@ -1,17 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import { lockBodyScroll } from "@/lib/dom/bodyScrollLock";
 
 export function useDialogBodyScroll(showDialog: boolean) {
   useEffect(() => {
-    if (showDialog) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
-
-    return () => {
-      document.body.style.overflow = "unset";
-    };
+    if (!showDialog) return;
+    return lockBodyScroll();
   }, [showDialog]);
 }

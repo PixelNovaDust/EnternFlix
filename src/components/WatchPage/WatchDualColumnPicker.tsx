@@ -96,9 +96,13 @@ export default function WatchDualColumnPicker({
     <div
       id={menuId}
       role="menu"
+      tabIndex={-1}
       aria-label={ariaLabel}
       className="flex w-[min(22rem,90vw)] max-w-md rounded-lg bg-zinc-900/95 shadow-2xl sm:w-[26rem]"
       onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") e.stopPropagation();
+      }}
     >
       <PickerColumnPanel column={columns[0]} />
       <div className="w-px shrink-0 bg-white/12" aria-hidden />

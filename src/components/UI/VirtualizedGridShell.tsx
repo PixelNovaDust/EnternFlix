@@ -16,6 +16,12 @@ const ROW_OVERSCAN = 3;
 
 const LOAD_MORE_SENTINEL_PX = 96;
 
+function rowGapClassForPreset(preset: GridColumnPreset): string {
+  return preset === "person"
+    ? "pb-3 sm:pb-3.5 md:pb-4"
+    : "pb-3 sm:pb-4 lg:pb-5";
+}
+
 type VirtualizedGridShellProps<T> = {
   items: T[];
   columnPreset: GridColumnPreset;
@@ -75,7 +81,9 @@ function useRowMetrics(
 function VirtualizedRows<T>({
   items,
   columnCount,
+  rowCount,
   gridClassName,
+  rowGapClass,
   renderRow,
   virtualizer,
   loadMoreRef,
@@ -83,7 +91,9 @@ function VirtualizedRows<T>({
 }: {
   items: T[];
   columnCount: number;
+  rowCount: number;
   gridClassName: string;
+  rowGapClass: string;
   renderRow: (slice: T[], startIndex: number) => ReactNode;
   virtualizer: ReturnType<typeof useWindowVirtualizer>;
   loadMoreRef?: React.RefObject<HTMLDivElement | null>;
@@ -101,14 +111,18 @@ function VirtualizedRows<T>({
       {virtualRows.map((virtualRow) => {
         const startIndex = virtualRow.index * columnCount;
         const slice = items.slice(startIndex, startIndex + columnCount);
+        const isLastRow = virtualRow.index >= rowCount - 1;
         return (
           <div
             key={virtualRow.key}
             data-index={virtualRow.index}
             ref={virtualizer.measureElement}
-            className="absolute left-0 top-0 w-full"
+            className={
+              isLastRow
+                ? "absolute left-0 top-0 w-full"
+                : `absolute left-0 top-0 w-full ${rowGapClass}`
+            }
             style={{
-              height: `${virtualRow.size}px`,
               transform: `translateY(${
                 virtualRow.start - virtualizer.options.scrollMargin
               }px)`,
@@ -148,12 +162,18 @@ function WindowVirtualizedGridShell<T>(props: VirtualizedGridShellProps<T>) {
     scrollMargin,
   });
 
+  useLayoutEffect(() => {
+    virtualizer.measure();
+  }, [virtualizer, columnCount]);
+
   return (
     <div ref={listRef} className="relative w-full">
       <VirtualizedRows
         items={props.items}
         columnCount={columnCount}
+        rowCount={rowCount}
         gridClassName={props.gridClassName}
+        rowGapClass={rowGapClassForPreset(props.columnPreset)}
         renderRow={props.renderRow}
         virtualizer={virtualizer}
         loadMoreRef={props.loadMoreRef}
@@ -179,6 +199,7 @@ function ElementVirtualizedGridShell<T>({
     props.columnPreset,
   );
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- @tanstack/react-virtual hook is intentionally unmemoizable
   const virtualizer = useVirtualizer({
     count: rowCount,
     estimateSize: () => rowHeight,
@@ -186,9 +207,14 @@ function ElementVirtualizedGridShell<T>({
     getScrollElement: () => scrollElementRef.current,
   });
 
+  useLayoutEffect(() => {
+    virtualizer.measure();
+  }, [virtualizer, columnCount]);
+
   const totalSize = virtualizer.getTotalSize();
   const sentinelReserve = props.reserveLoadMoreSpace ? LOAD_MORE_SENTINEL_PX : 0;
   const virtualRows = virtualizer.getVirtualItems();
+  const rowGapClass = rowGapClassForPreset(props.columnPreset);
 
   return (
     <div ref={listRef} className="relative w-full">
@@ -199,14 +225,18 @@ function ElementVirtualizedGridShell<T>({
         {virtualRows.map((virtualRow) => {
           const startIndex = virtualRow.index * columnCount;
           const slice = props.items.slice(startIndex, startIndex + columnCount);
+          const isLastRow = virtualRow.index >= rowCount - 1;
           return (
             <div
               key={virtualRow.key}
               data-index={virtualRow.index}
               ref={virtualizer.measureElement}
-              className="absolute left-0 top-0 w-full"
+              className={
+                isLastRow
+                  ? "absolute left-0 top-0 w-full"
+                  : `absolute left-0 top-0 w-full ${rowGapClass}`
+              }
               style={{
-                height: `${virtualRow.size}px`,
                 transform: `translateY(${virtualRow.start}px)`,
               }}
             >

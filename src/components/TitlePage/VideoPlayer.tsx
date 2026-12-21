@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useCallback } from "react";
-import RemoteImage from "@/components/UI/RemoteImage";
+import ResponsiveRemoteImage from "@/components/UI/ResponsiveRemoteImage";
 import PreviewVideo from "@/components/UI/PreviewVideo";
+import { IMAGE_SIZES } from "@/constants/images";
 import { TitleVideoPlayerProps } from "@/types/title";
 import { getImageUrl } from "@/utils/movieHelpers";
 import { usePreviewHlsPlayback } from "@/hooks/video/usePreviewHlsPlayback";
@@ -64,16 +65,16 @@ export default function VideoPlayer({
   const backdropUrl = getImageUrl(data.backdropPath || "");
 
   return (
-    <>
-      <RemoteImage
-        className={`absolute inset-0 w-full h-full object-cover object-center brightness-[60%] ${PREVIEW_VIDEO_CROSSFADE_CLASS} ${
+    <div className="absolute inset-0 dialog-hero-media-mask">
+      <ResponsiveRemoteImage
+        className={`absolute inset-0 w-full h-full object-cover object-center ${PREVIEW_VIDEO_CROSSFADE_CLASS} ${
           showPreviewVisual ? "opacity-0" : "opacity-100"
         }`}
         src={backdropUrl || null}
         alt={`${data.title ?? ""} backdrop`}
         fill
-        sizes="100vw"
-        originalQuality
+        priority
+        sizes={IMAGE_SIZES.DIALOG_BANNER_HERO}
         fallbackClassName="rounded-none bg-zinc-900"
       />
 
@@ -90,6 +91,6 @@ export default function VideoPlayer({
           onEnded={handleVideoEnd}
         />
       )}
-    </>
+    </div>
   );
 }

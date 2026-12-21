@@ -6,10 +6,18 @@ const REFINE_PLAYBACK_API = "/api/media/refine-playback";
 
 export async function refinePlaybackOnServer(
   playback: PlaybackData,
+  callerSignal?: AbortSignal,
 ): Promise<PlaybackData> {
   if (shouldSkipClientLadderRefine(playback)) {
     return playback;
   }
+
+  const timeoutSignal = AbortSignal.timeout(
+    LADDER_REFINE_TIMEOUTS.CLIENT_REFINE_MS,
+  );
+  const signal = callerSignal
+    ? AbortSignal.any([callerSignal, timeoutSignal])
+    : timeoutSignal;
 
   const res = await fetch(REFINE_PLAYBACK_API, {
     method: "POST",
@@ -23,7 +31,7 @@ export async function refinePlaybackOnServer(
       defaultLanguage: playback.defaultLanguage,
       maxResolution: playback.maxResolution,
     }),
-    signal: AbortSignal.timeout(LADDER_REFINE_TIMEOUTS.CLIENT_REFINE_MS),
+    signal,
   });
 
   if (!res.ok) {

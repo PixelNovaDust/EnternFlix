@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   createPlaybackClock,
   type PlaybackClock,
@@ -8,14 +8,11 @@ import {
 
 /** One clock per player surface; stable instance for the lifetime of the hook mount. */
 export function usePlaybackClock(uiHz: number = PLAYBACK_CLOCK_UI_HZ): PlaybackClock {
-  const clockRef = useRef<PlaybackClock | null>(null);
-  if (!clockRef.current) {
-    clockRef.current = createPlaybackClock(uiHz);
-  }
+  const [clock] = useState<PlaybackClock>(() => createPlaybackClock(uiHz));
 
-  useEffect(() => () => clockRef.current?.dispose(), []);
+  useEffect(() => () => clock.dispose(), [clock]);
 
-  return clockRef.current;
+  return clock;
 }
 
 export function usePlaybackClockSnapshot(

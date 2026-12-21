@@ -45,7 +45,6 @@ function MovieListRow({
   return (
     <div className="relative -mb-36 min-w-0 w-full max-w-full">
       <div
-        id="movie-list"
         ref={scrollRef}
         className="flex flex-nowrap gap-2 overflow-x-auto overflow-y-visible w-full max-w-full min-w-0 h-full no-scrollbar scroll-smooth pb-36 px-3 sm:px-4 md:px-12 overscroll-x-contain"
         role="list"
@@ -54,6 +53,7 @@ function MovieListRow({
         {movies.map((movie: Movie, index: number) => (
           <div
             key={movie.id}
+            role="listitem"
             className={`flex-none w-[200px] sm:w-[240px] md:w-[280px] lg:w-[320px] relative z-0 ${
               suppressHover ? "" : "group/item hover:z-card-hover"
             }`}

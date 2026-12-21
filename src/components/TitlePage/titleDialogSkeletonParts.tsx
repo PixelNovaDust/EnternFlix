@@ -167,8 +167,7 @@ export function TitleDialogHeroSkeleton({
       className={cn(TITLE_DIALOG_HERO_CLASS, animated && "animate-pulse")}
       aria-busy="true"
     >
-      <div className="absolute inset-0 bg-zinc-800" />
-      <div className="absolute inset-0 bg-gradient-to-t from-zinc-900 via-zinc-900/40 to-transparent" />
+      <div className="absolute inset-0 bg-zinc-800 dialog-hero-media-mask" />
 
       {onClose ? (
         <CircularButton

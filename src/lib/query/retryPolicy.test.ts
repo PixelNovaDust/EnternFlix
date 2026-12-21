@@ -32,14 +32,27 @@ describe("shouldRetryQuery", () => {
 });
 
 describe("retryDelay", () => {
-  it("uses exponential back-off", () => {
-    expect(retryDelay(0)).toBe(1000);
-    expect(retryDelay(1)).toBe(2000);
-    expect(retryDelay(2)).toBe(4000);
+  it("uses jittered exponential back-off", () => {
+    for (let i = 0; i < 20; i++) {
+      const d0 = retryDelay(0);
+      expect(d0).toBeGreaterThanOrEqual(500);
+      expect(d0).toBeLessThanOrEqual(1000);
+
+      const d1 = retryDelay(1);
+      expect(d1).toBeGreaterThanOrEqual(1000);
+      expect(d1).toBeLessThanOrEqual(2000);
+
+      const d2 = retryDelay(2);
+      expect(d2).toBeGreaterThanOrEqual(2000);
+      expect(d2).toBeLessThanOrEqual(4000);
+    }
   });
 
   it("caps at MAX_BACKOFF_MS", () => {
-    expect(retryDelay(10)).toBe(MAX_BACKOFF_MS);
-    expect(retryDelay(20)).toBe(MAX_BACKOFF_MS);
+    for (let i = 0; i < 20; i++) {
+      expect(retryDelay(10)).toBeLessThanOrEqual(MAX_BACKOFF_MS);
+      expect(retryDelay(10)).toBeGreaterThanOrEqual(MAX_BACKOFF_MS / 2);
+      expect(retryDelay(20)).toBeLessThanOrEqual(MAX_BACKOFF_MS);
+    }
   });
 });

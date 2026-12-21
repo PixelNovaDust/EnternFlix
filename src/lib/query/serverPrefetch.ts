@@ -78,7 +78,7 @@ export async function prefetchBrowseBanner(
     contentType === "all" ? undefined : BROWSE_SCOPE_TO_BANNER[contentType];
 
   await queryClient.prefetchQuery({
-    queryKey: queryKeys.banner(contentType),
+    queryKey: queryKeys.banner(bannerContentType?.toLowerCase() ?? "all"),
     staleTime: STALE_TIMES.CONTENT,
     queryFn: () => fetchBannerServer(bannerContentType),
   });

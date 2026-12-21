@@ -77,9 +77,8 @@ function CastInfo({
   );
 
   const formattedBirthDate = useMemo(
-
     () => (personData?.birthDate ? formatDate(personData.birthDate) : null),
-    [personData?.birthDate, formatDate],
+    [personData, formatDate],
   );
 
   const socialAccounts = useMemo(
@@ -95,7 +94,7 @@ function CastInfo({
 
   if (!personData && detailLoading) {
     return (
-      <div className="bg-zinc-900">
+      <div className="relative -mt-px bg-zinc-900">
         <div className={CAST_DIALOG_BODY_CLASS}>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <TitleDialogOverviewSkeleton />
@@ -130,7 +129,7 @@ function CastInfo({
 
   return (
     <>
-      <div className="bg-zinc-900">
+      <div className="relative -mt-px bg-zinc-900">
           <div className={CAST_DIALOG_BODY_CLASS}>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {bioPending ? (

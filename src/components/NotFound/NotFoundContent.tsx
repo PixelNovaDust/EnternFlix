@@ -27,9 +27,7 @@ export default function NotFoundContent({
   const backdrop = useMemo<string | null>(() => {
     const results = trendingData?.results;
     if (!results?.length) return null;
-
-    const index = Math.floor(Math.random() * results.length);
-    return results[index].backdropPath ?? null;
+    return results[0].backdropPath ?? null;
   }, [trendingData]);
 
   const isErrorMode = mode === "error";

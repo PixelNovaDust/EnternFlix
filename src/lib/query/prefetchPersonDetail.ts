@@ -13,18 +13,6 @@ const LIST_PREFETCH_CONCURRENCY = 3;
 /** Max full person API calls from list scroll (rest use hover prefetch). */
 export const LIST_PERSON_FULL_PREFETCH_CAP = 12;
 
-function storePersonDetail(
-  queryClient: QueryClient,
-  personId: string,
-  full: PersonDetailData,
-  options?: { fromListBatch?: boolean },
-): void {
-  queryClient.setQueryData(queryKeys.person(personId), full);
-  warmCastDialogBackdrop(full.backdrop, full.profile, {
-    fromListBatch: options?.fromListBatch,
-  });
-}
-
 export function warmCastDialogChunk(): void {
   void import("@/components/Dialogs/CastDialog");
 }
@@ -32,23 +20,37 @@ export function warmCastDialogChunk(): void {
 export function loadPersonDetailIntoCache(
   queryClient: QueryClient,
   personId: string,
-): void {
-  if (!personId) return;
+  options?: { fromListBatch?: boolean },
+): Promise<void> {
+  if (!personId) return Promise.resolve();
 
   const queryKey = queryKeys.person(personId);
   const existing = queryClient.getQueryData<PersonDetailData>(queryKey);
-  if (existing && !existing.seededFromList) return;
+  if (existing && !existing.seededFromList) return Promise.resolve();
 
   const cachedQuery = queryClient.getQueryCache().find({ queryKey });
-  if (cachedQuery?.state.fetchStatus === "fetching") return;
+  if (cachedQuery?.state.fetchStatus === "fetching") return Promise.resolve();
 
-  void fetchPersonData(personId)
-    .then((full) => {
-      storePersonDetail(queryClient, personId, full);
+  return queryClient
+    .prefetchQuery({
+      queryKey,
+      // Seeded list placeholders are written via setQueryData (marked fresh),
+      // so force staleTime=0 to hydrate full profile while still deduplicating.
+      staleTime: existing?.seededFromList ? 0 : 1000 * 60 * 5,
+      queryFn: async ({ signal }) => {
+        try {
+          const full = await fetchPersonData(personId, signal);
+          warmCastDialogBackdrop(full.backdrop, full.profile, {
+            fromListBatch: options?.fromListBatch,
+          });
+          return full;
+        } catch (err: unknown) {
+          logger.debug("[prefetch] person detail failed", personId, err);
+          throw err;
+        }
+      },
     })
-    .catch((err: unknown) => {
-      logger.debug("[prefetch] person detail failed", personId, err);
-    });
+    .catch(() => {});
 }
 
 export function seedPersonQueryCache(
@@ -123,19 +125,12 @@ export function prefetchPersonListDetails(
     while (inFlight < LIST_PREFETCH_CONCURRENCY && index < idsToFetch.length) {
       const personId = idsToFetch[index++];
       inFlight++;
-      void fetchPersonData(personId)
-        .then((full) => {
-          storePersonDetail(queryClient, personId, full, {
-            fromListBatch: true,
-          });
-        })
-        .catch((err: unknown) => {
-          logger.debug("[prefetch] person list detail failed", personId, err);
-        })
-        .finally(() => {
-          inFlight--;
-          pump();
-        });
+      void loadPersonDetailIntoCache(queryClient, personId, {
+        fromListBatch: true,
+      }).finally(() => {
+        inFlight--;
+        pump();
+      });
     }
   };
 

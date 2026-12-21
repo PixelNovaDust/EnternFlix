@@ -59,8 +59,8 @@ export const usePersonsSearch = (
 ) =>
   useInfiniteQuery<PersonsSearchPage, Error>({
     queryKey: queryKeys.personsSearch(query, sort, direction),
-    queryFn: ({ pageParam = 1 }) =>
-      fetchPersonsListPage(query, sort, direction, Number(pageParam)),
+    queryFn: ({ pageParam = 1, signal }) =>
+      fetchPersonsListPage(query, sort, direction, Number(pageParam), signal),
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>
       lastPage.pagination.hasNext ? lastPage.requestedPage + 1 : undefined,
@@ -79,9 +79,10 @@ export const useBanner = (
     staleTime: STALE_TIMES.CONTENT,
     placeholderData: keepPreviousData,
     ...(options?.retry !== undefined && { retry: options.retry }),
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data } = await customAxios.get<ApiResponse<PublicBanner>>(
         requests.fetchBanner(contentType),
+        { signal },
       );
       const banner = normalizeBanner(data.data);
       if (!banner?.backdropUrl) {
@@ -101,9 +102,10 @@ export const useDiscover = (
     staleTime: STALE_TIMES.CONTENT,
     placeholderData: keepPreviousData,
     enabled: options?.enabled ?? true,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data } = await customAxios.get<PublicContentListResponse>(
         requests.fetchDiscover(type, content),
+        { signal },
       );
       return toPaginated(extractContentItems(data.data));
     },
@@ -121,7 +123,13 @@ export const useInfiniteDiscover = (
       String(content || "all"),
       String(sort || ""),
     ),
-    queryFn: async ({ pageParam = 1 }: { pageParam?: number }) => {
+    queryFn: async ({
+      pageParam = 1,
+      signal,
+    }: {
+      pageParam?: number;
+      signal: AbortSignal;
+    }) => {
       const requestedPage = Number(pageParam) || 1;
       const url = requests.fetchDiscover(
         String(type || "latest"),
@@ -129,7 +137,9 @@ export const useInfiniteDiscover = (
         { page: requestedPage, size: 20, ...(sort && { sort }) },
       );
 
-      const { data } = await customAxios.get<PublicContentListResponse>(url);
+      const { data } = await customAxios.get<PublicContentListResponse>(url, {
+        signal,
+      });
       const items = extractContentItems(data?.data ?? null);
       const pagination = readPaginationMeta(
         data?.meta,

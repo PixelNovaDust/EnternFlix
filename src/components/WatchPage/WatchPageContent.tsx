@@ -19,6 +19,7 @@ import {
 } from "@/utils/playbackQualityLevel";
 import { VIDEO_CONTROLS } from "@/constants/video";
 import { getPlaybackBufferRatio } from "@/utils/videoHelpers";
+import { sanitizeInternalRedirectPath } from "@/utils/contentHelpers";
 import { useHLSPlayer } from "@/hooks/video/useHLSPlayer";
 import { useFullscreen } from "@/hooks/video/useFullscreen";
 import { useWatchLandscapeMode } from "@/hooks/video/useWatchLandscapeMode";
@@ -66,7 +67,7 @@ export default function WatchPageContent({
   const [subtitleTrackId, setSubtitleTrackId] = useState<string | null>(null);
   const [audioTrackId, setAudioTrackId] = useState<string | null>(null);
 
-  const sessionStartedAtMs = useRef(performance.now()).current;
+  const [sessionStartedAtMs] = useState(() => performance.now());
   const analyticsContext = useMemo(
     () => ({ contentId, contentType }),
     [contentId, contentType],
@@ -78,6 +79,7 @@ export default function WatchPageContent({
     isLoading: isManifestLoading,
     isRefining,
     isFetching: isManifestFetching,
+    refetch: refetchPlayback,
   } = usePlayback(contentType, contentId, true, seasonId, episodeId);
 
   const needsClientTitle = Boolean(contentId) && !initialPlaybackInfo;
@@ -132,6 +134,12 @@ export default function WatchPageContent({
     handleControlsPointerEnter,
     handleControlsPointerLeave,
   } = useControlsVisibility(isPlaying);
+  const watchTargetKey = `${contentType}|${contentId}|${seasonId ?? ""}|${episodeId ?? ""}`;
+
+  useEffect(() => {
+    setQualitySelection(PLAYBACK_QUALITY_AUTO);
+  }, [watchTargetKey]);
+
   useEffect(() => {
     const subtitles = playbackData?.subtitles;
     if (!subtitles) {
@@ -139,7 +147,7 @@ export default function WatchPageContent({
       return;
     }
     setSubtitleTrackId(subtitles.defaultTrackId ?? null);
-  }, [contentId, contentType, playbackData?.subtitles]);
+  }, [watchTargetKey, playbackData?.subtitles]);
 
   useEffect(() => {
     const tracks = playbackData?.audio?.tracks ?? [];
@@ -150,7 +158,7 @@ export default function WatchPageContent({
     const preferred =
       tracks.find((t) => t.isDefault)?.id ?? tracks[0]?.id ?? null;
     setAudioTrackId(preferred);
-  }, [contentId, contentType, playbackData?.audio?.tracks]);
+  }, [watchTargetKey, playbackData?.audio?.tracks]);
 
   const sourcePath = searchParams.get("from");
 
@@ -202,6 +210,7 @@ export default function WatchPageContent({
     const rect = root.getBoundingClientRect();
     const relativeX = touch.clientX - rect.left;
     const zone = resolveWatchDoubleTapZone(relativeX, rect.width);
+    // eslint-disable-next-line react-hooks/purity -- event handler timestamp, not render computation
     const now = Date.now();
     const last = lastTouchTapRef.current;
 
@@ -232,7 +241,6 @@ export default function WatchPageContent({
     });
   }, [analyticsContext, sessionStartedAtMs]);
 
-  const watchTargetKey = `${contentType}|${contentId}|${seasonId ?? ""}|${episodeId ?? ""}`;
   const watchTargetInitializedRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -305,7 +313,7 @@ export default function WatchPageContent({
     if (video) {
       playbackClock.setBufferedRatio(getPlaybackBufferRatio(video));
     }
-  }, [playbackClock]);
+  }, [playbackClock, videoRef]);
 
   const handleTimeUpdate = useCallback(
     (time: number) => {
@@ -346,9 +354,10 @@ export default function WatchPageContent({
   );
 
   const handleBack = () => {
-    if (sourcePath) {
-      const decodedPath = decodeURIComponent(sourcePath);
-      const params = new URLSearchParams();
+    const safeSource = sanitizeInternalRedirectPath(sourcePath);
+    if (safeSource) {
+      const targetUrl = new URL(safeSource, "http://local.invalid");
+      const params = new URLSearchParams(targetUrl.search);
       const watchPageParams = ["id", "type", "season", "episode", "from"];
       searchParams.forEach((value, key) => {
         if (!watchPageParams.includes(key)) {
@@ -356,13 +365,21 @@ export default function WatchPageContent({
         }
       });
       const queryStr = params.toString();
-      const backUrl = queryStr ? `${decodedPath}?${queryStr}` : decodedPath;
+      const backUrl = queryStr
+        ? `${targetUrl.pathname}?${queryStr}`
+        : targetUrl.pathname;
 
       resetDialogRestorationGuard();
       router.push(backUrl);
       return;
     }
-    router.back();
+    resetDialogRestorationGuard();
+    router.push("/browse");
+  };
+
+  const handleRetryPlayback = () => {
+    resetPlayerState();
+    void refetchPlayback();
   };
 
   useKeyboardShortcuts({
@@ -373,8 +390,13 @@ export default function WatchPageContent({
     onBackward: handleBackward,
     onVolumeUp: handleVolumeUp,
     onVolumeDown: handleVolumeDown,
+    onToggleMute: toggleMute,
     onToggleFullscreen: toggleFullscreen,
     onEscape: () => {
+      if (isReportDialogOpen) {
+        setIsReportDialogOpen(false);
+        return;
+      }
       if (document.fullscreenElement) {
         exitFullscreen();
       } else {
@@ -412,11 +434,18 @@ export default function WatchPageContent({
 
       {showPlaybackLoading && !hasPlaybackError && <LoadingState />}
 
+      {!hasPlaybackError && isBuffering && showVideo && !showPlaybackLoading && (
+        <div className="pointer-events-none">
+          <LoadingState />
+        </div>
+      )}
+
       {hasPlaybackError && errorMessage && (
         <ErrorState
           error={errorMessage}
           onBack={handleBack}
-          showBackButton={false}
+          onRetry={handleRetryPlayback}
+          showBackButton={true}
         />
       )}
 
@@ -439,8 +468,9 @@ export default function WatchPageContent({
             playbackData.streaming.playbackSourceUrl ??
             playbackData.streaming.masterPlaylist
           }
-          maxAdaptiveQualityName={playbackData.video?.defaultQuality}
           selectedQualityName={qualitySelection}
+          audioTracks={playbackData.audio?.tracks}
+          audioTrackId={audioTrackId}
           analyticsContext={analyticsContext}
           sessionStartedAtMs={sessionStartedAtMs}
           showVideo={showVideo}

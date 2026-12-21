@@ -23,20 +23,39 @@ function hasFilterInput(filters: GlobalSearchFilterParams): boolean {
   );
 }
 
+function normalizeSearchFilters(
+  filters: GlobalSearchFilterParams,
+): GlobalSearchFilterParams {
+  const out: GlobalSearchFilterParams = {};
+  if (filters.q?.trim()) out.q = filters.q.trim();
+  if (filters.category?.trim()) out.category = filters.category.trim();
+  if (filters.specialty?.trim()) out.specialty = filters.specialty.trim();
+  if (filters.genre?.trim()) out.genre = filters.genre.trim();
+  if (filters.taxonomy?.trim()) out.taxonomy = filters.taxonomy.trim();
+  if (filters.studio?.trim()) out.studio = filters.studio.trim();
+  if (filters.person?.trim()) out.person = filters.person.trim();
+  if (filters.contentType) out.contentType = filters.contentType;
+  if (filters.sort) out.sort = filters.sort;
+  if (filters.direction) out.direction = filters.direction;
+  return out;
+}
+
 export function useInfiniteGlobalSearch(
   filters: GlobalSearchFilterParams,
   enabled: boolean,
 ) {
-  const active = enabled && hasFilterInput(filters);
-  const performersExplore = showsPerformersInExploreFilters(filters);
+  const normalizedFilters = normalizeSearchFilters(filters);
+  const active = enabled && hasFilterInput(normalizedFilters);
+  const performersExplore = showsPerformersInExploreFilters(normalizedFilters);
 
   return useInfiniteQuery<GlobalSearchResult, Error>({
-    queryKey: queryKeys.globalSearchFilters(filters),
-    queryFn: ({ pageParam }) =>
+    queryKey: queryKeys.globalSearchFilters(normalizedFilters),
+    queryFn: ({ pageParam, signal }) =>
       fetchGlobalSearch({
-        ...filters,
+        ...normalizedFilters,
         page: Number(pageParam),
         size: EXPLORE_PAGE_SIZE,
+        signal,
       }),
     initialPageParam: 1,
     getNextPageParam: (last, pages) => {

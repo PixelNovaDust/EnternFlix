@@ -16,6 +16,7 @@ export default function PreviewControlsHitArea({
   "data-prevent-title-open": preventTitleOpen,
 }: PreviewControlsHitAreaProps) {
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- event propagation barrier around native buttons
     <div
       data-prevent-title-open={preventTitleOpen ? "" : undefined}
       className={twMerge("relative z-10 pointer-events-auto", className)}

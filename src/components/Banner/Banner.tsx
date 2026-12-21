@@ -2,7 +2,7 @@
 
 import { memo, useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
-import RemoteImage from "@/components/UI/RemoteImage";
+import ResponsiveRemoteImage from "@/components/UI/ResponsiveRemoteImage";
 import PreviewVideo from "@/components/UI/PreviewVideo";
 import PreviewPlaybackControls from "@/components/UI/PreviewPlaybackControls";
 import PreviewControlsHitArea from "@/components/UI/PreviewControlsHitArea";
@@ -17,7 +17,7 @@ import { useDialogActions } from "@/hooks/ui/useDialogManager";
 import { useDeferredPreviewStart } from "@/hooks/ui/useDeferredPreviewStart";
 import { usePreviewHlsPlaybackWithRef } from "@/hooks/video/usePreviewHlsPlayback";
 import { usePreviewVideoUrl } from "@/hooks/video/usePreviewVideoUrl";
-import { IMAGE_QUALITY, IMAGE_SIZES } from "@/constants/images";
+import { IMAGE_SIZES } from "@/constants/images";
 import { usePreviewSuppressedForBanner } from "@/hooks/video/usePreviewSession";
 import { PREVIEW_VIDEO_CROSSFADE_CLASS } from "@/constants/video";
 import BannerHeroSkeleton from "./BannerHeroSkeleton";
@@ -34,6 +34,7 @@ const Banner = () => {
   const [mainPortalEl, setMainPortalEl] = useState<HTMLElement | null>(null);
   const retryCount = useRef(0);
   const retryScheduled = useRef(false);
+  const toastShownRef = useRef(false);
   const lastVideoUrlRef = useRef<string | null>(null);
 
   const { shouldPauseBanner } = useVideo();
@@ -56,6 +57,7 @@ const Banner = () => {
   } = usePreviewHlsPlaybackWithRef();
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- portal target only exists on client DOM
     setMainPortalEl(document.getElementById("main-content"));
   }, []);
 
@@ -126,7 +128,7 @@ const Banner = () => {
   }, [videoUrl, resetForNewSource]);
 
   useEffect(() => {
-    if (!banner) return;
+    if (!banner?.id) return;
     const contentRatingTimer = setTimeout(() => {
       setShowContentRating(true);
     }, 1000);
@@ -151,17 +153,23 @@ const Banner = () => {
       };
     }
 
-    toast.info("Featured content unavailable right now.", {
-      description: "Check back in a moment.",
-      duration: 5000,
-    });
+    if (!toastShownRef.current) {
+      toastShownRef.current = true;
+      toast.info("Featured content unavailable right now.", {
+        description: "Check back in a moment.",
+        duration: 5000,
+      });
+    }
   }, [isLoading, error, movie?.backdropPath, refetch]);
 
   useEffect(() => {
     if (movie?.id) {
-      prefetchTitleDetail(queryClient, String(movie.id), movie.contentType);
+      // Avoid eagerly prefetching playback manifest before the deferred preview timer fires.
+      prefetchTitleDetail(queryClient, String(movie.id), movie.contentType, {
+        includePlayback: false,
+      });
     }
-  }, [movie?.id, queryClient]);
+  }, [movie?.id, movie?.contentType, queryClient]);
 
   const handleMoreInfo = () => {
     if (movie?.id) {
@@ -189,7 +197,7 @@ const Banner = () => {
       aria-label={`Featured banner: ${movieTitle}`}
       onPointerEnter={() => setBannerPreviewBoost(true)}
     >
-      <RemoteImage
+      <ResponsiveRemoteImage
         className={`absolute inset-0 z-0 w-full h-full object-cover ${PREVIEW_VIDEO_CROSSFADE_CLASS} ${
           showPreviewVisual ? "opacity-0" : "opacity-100"
         }`}
@@ -199,7 +207,6 @@ const Banner = () => {
         priority
         sizes={IMAGE_SIZES.HERO_BACKDROP}
         fetchPriority="high"
-        quality={IMAGE_QUALITY.BANNER_BACKDROP}
         fallbackClassName="rounded-none"
       />
 

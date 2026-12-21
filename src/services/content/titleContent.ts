@@ -17,9 +17,13 @@ export interface TitleData {
   seededFromList?: boolean;
 }
 
-export async function fetchTitleData(id: string): Promise<TitleData> {
+export async function fetchTitleData(
+  id: string,
+  signal?: AbortSignal,
+): Promise<TitleData> {
   const response = await customAxios.get<ApiResponse<PublicContent>>(
     requests.fetchContentById(id),
+    { signal },
   );
   const payload = response.data.data;
   if (!payload) {

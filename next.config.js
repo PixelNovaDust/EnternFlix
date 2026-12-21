@@ -113,6 +113,12 @@ function buildRemotePatterns() {
   return patterns;
 }
 
+function usesPlainHttpOrigin() {
+  return [nextEnv.apiUrl, nextEnv.siteUrl].some(
+    (url) => url && protoFromUrl(url) === "http",
+  );
+}
+
 function buildContentSecurityPolicy() {
   const isDev = process.env.NODE_ENV !== "production";
   const allowed = collectAllowedOrigins();
@@ -144,7 +150,7 @@ function buildContentSecurityPolicy() {
     "manifest-src": "'self'",
   };
 
-  if (!isDev) {
+  if (!isDev && !usesPlainHttpOrigin()) {
     directives["upgrade-insecure-requests"] = "";
   }
 
@@ -158,6 +164,7 @@ function buildContentSecurityPolicy() {
 const imageRemotePatterns = buildRemotePatterns();
 
 function buildCdnRewrite() {
+  if (process.env.NEXT_PUBLIC_PROXY_CDN_MEDIA !== "true") return [];
   const cdnOrigin = originFromUrl(nextEnv.imageBaseUrl);
   if (!cdnOrigin) return [];
   return [
@@ -194,7 +201,10 @@ const nextConfig = {
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
   },
   compiler: {
-    removeConsole: process.env.NODE_ENV === "production",
+    removeConsole:
+      process.env.NODE_ENV === "production"
+        ? { exclude: ["error", "warn"] }
+        : false,
   },
   async headers() {
     const csp = buildContentSecurityPolicy();
@@ -212,7 +222,7 @@ const nextConfig = {
         value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
       },
     ];
-    if (isProd) {
+    if (isProd && !usesPlainHttpOrigin()) {
       securityHeaders.push({
         key: "Strict-Transport-Security",
         value: "max-age=63072000; includeSubDomains; preload",

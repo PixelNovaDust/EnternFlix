@@ -46,6 +46,7 @@ describe("useBanner", () => {
     });
     expect(customAxios.get).toHaveBeenCalledWith(
       "contents/banner?contentType=MOVIE",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
 });
@@ -67,6 +68,7 @@ describe("useInfiniteDiscover", () => {
     expect(result.current.hasNextPage).toBe(true);
     expect(customAxios.get).toHaveBeenCalledWith(
       "contents/discover?type=latest&page=1&size=20&content=movie&sort=alpha_asc",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
 });

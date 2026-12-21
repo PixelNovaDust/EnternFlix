@@ -18,6 +18,23 @@
     scrollbar-width: none; /* Firefox */
   }
 
+  /** Bottom-edge fade only — hero media stays full strength above the fade band. */
+  .dialog-hero-media-mask {
+    --dialog-hero-fade-height: 5.5rem;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 calc(100% - var(--dialog-hero-fade-height)),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 calc(100% - var(--dialog-hero-fade-height)),
+      transparent 100%
+    );
+  }
+
   .scrollbar-thin::-webkit-scrollbar {
     width: 8px;
   }
@@ -102,6 +119,33 @@
     animation-timing-function: ease-out;
   }
 
+  /* Peak ~22%; soft shoulders ~8% / ~36% so ±1 card also glows during the chase */
+  @keyframes movie-list-skeleton-chase {
+    0%,
+    48%,
+    100% {
+      background-color: rgb(39 39 42 / 0.4);
+      box-shadow: none;
+      opacity: 0.5;
+    }
+    8%,
+    36% {
+      background-color: rgb(58 58 63 / 0.72);
+      box-shadow: 0 0 0 1px rgb(82 82 91 / 0.18);
+      opacity: 0.78;
+    }
+    22% {
+      background-color: rgb(82 82 91 / 0.95);
+      box-shadow: 0 0 0 1px rgb(161 161 170 / 0.35);
+      opacity: 1;
+    }
+  }
+
+  .animate-skeleton-chase,
+  .animate-movie-list-skeleton-chase {
+    animation: movie-list-skeleton-chase 2.5s ease-in-out infinite;
+  }
+
   @keyframes fadeInScale {
     from {
       opacity: 0;
@@ -115,7 +159,7 @@
 
   .animate-fadeInScale {
     animation: fadeInScale 0.4s ease-out;
-    animation-fill-mode: forwards;
+    animation-fill-mode: both;
     animation-delay: var(--card-delay, 0ms);
   }
 
@@ -216,10 +260,12 @@
   }
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+@layer base {
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
 }
 
 html {
@@ -227,11 +273,7 @@ html {
 }
 
 body {
-  @apply bg-zinc-900 h-full overflow-x-hidden font-sans;
-}
-
-#__next {
-  @apply h-full;
+  @apply bg-zinc-900 h-full overflow-x-clip font-sans;
 }
 
 html::-webkit-scrollbar {

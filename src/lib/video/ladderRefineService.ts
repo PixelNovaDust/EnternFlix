@@ -1,6 +1,11 @@
 import type { PlaybackData, VideoQuality } from "@/types/playback";
 import { config } from "@/lib/env/env";
-import { isCanonicalMasterPlaylistPath, toRelativeMediaPath } from "@/utils/mediaPath";
+import {
+  isAllowedMediaUrl,
+  isCanonicalMasterPlaylistPath,
+  isSafeRelativeMediaPath,
+  toRelativeMediaPath,
+} from "@/utils/mediaPath";
 import { resolveMediaUrl } from "@/utils/videoHelpers";
 import { absolutizeHlsMasterPlaylist } from "./absolutizeHlsMaster";
 import { LADDER_REFINE_TIMEOUTS, HLS_MASTER_HTTP_CACHE_SEC } from "./ladderRefineConstants";
@@ -16,12 +21,33 @@ import { isMediaUrlReachable, type MediaProbeFetch } from "./probeMediaUrl";
 
 export const HLS_MASTER_REFINE_API_PATH = "/api/media/hls-master";
 
+export function getAllowedMediaOrigins(): ReadonlySet<string> {
+  const origins = new Set<string>();
+  const raw = config.customApi.imageBaseUrl?.trim();
+  if (!raw) return origins;
+  try {
+    const parsed = new URL(raw.endsWith("/") ? raw : `${raw}/`);
+    if (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      !parsed.username &&
+      !parsed.password
+    ) {
+      origins.add(parsed.origin);
+    }
+  } catch {
+    // ignore malformed base URL
+  }
+  return origins;
+}
+
 export function isAllowedMasterPlaylistPath(path: string): boolean {
-  return isCanonicalMasterPlaylistPath(path);
+  return isCanonicalMasterPlaylistPath(path, config.customApi.imageBaseUrl);
 }
 
 export function relativeMasterPlaylistPath(path: string): string {
-  return toRelativeMediaPath(path).replace(/^\//, "").trim();
+  return toRelativeMediaPath(path, config.customApi.imageBaseUrl)
+    .replace(/^\//, "")
+    .trim();
 }
 
 export function shouldSkipClientLadderRefine(playback: PlaybackData): boolean {
@@ -42,7 +68,9 @@ function qualityMatchesVariant(quality: VideoQuality, variant: HlsMasterVariant)
   if (qPath.endsWith(vUri) || vUri.endsWith(qPath)) return true;
   const qName = quality.name.trim().toLowerCase();
   if (!qName) return false;
-  return vUri.toLowerCase().includes(qName);
+  const escaped = qName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const boundary = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i");
+  return boundary.test(vUri);
 }
 
 function pickDefaultQualityName(
@@ -62,14 +90,25 @@ export async function filterReachableVariants(
   masterAbsoluteUrl: string,
   variants: HlsMasterVariant[],
   fetchImpl: MediaProbeFetch,
+  signal?: AbortSignal,
 ): Promise<HlsMasterVariant[]> {
+  const allowedOrigins = getAllowedMediaOrigins();
   const checks = await Promise.all(
     variants.map(async (variant) => {
-      const absolute = resolvePlaylistUri(masterAbsoluteUrl, variant.uri);
+      let absolute: string;
+      try {
+        absolute = resolvePlaylistUri(masterAbsoluteUrl, variant.uri);
+      } catch {
+        return null;
+      }
+      if (!isAllowedMediaUrl(absolute, allowedOrigins)) {
+        return null;
+      }
       const ok = await isMediaUrlReachable(
         absolute,
         fetchImpl,
         LADDER_REFINE_TIMEOUTS.PROBE_MS,
+        signal,
       );
       return ok ? variant : null;
     }),
@@ -80,14 +119,20 @@ export async function filterReachableVariants(
 async function filterApiQualities(
   qualities: VideoQuality[],
   fetchImpl: MediaProbeFetch,
+  signal?: AbortSignal,
 ): Promise<VideoQuality[]> {
+  const allowedOrigins = getAllowedMediaOrigins();
   const checks = await Promise.all(
     qualities.map(async (quality) => {
       const absolute = resolveMediaUrl(quality.playlist);
+      if (!isAllowedMediaUrl(absolute, allowedOrigins)) {
+        return null;
+      }
       const ok = await isMediaUrlReachable(
         absolute,
         fetchImpl,
         LADDER_REFINE_TIMEOUTS.PROBE_MS,
+        signal,
       );
       return ok ? quality : null;
     }),
@@ -98,12 +143,22 @@ async function filterApiQualities(
 async function fetchMasterText(
   masterUrl: string,
   fetchImpl: MediaProbeFetch,
+  callerSignal?: AbortSignal,
 ): Promise<string | null> {
+  if (callerSignal?.aborted) return null;
+  const timeoutSignal = AbortSignal.timeout(LADDER_REFINE_TIMEOUTS.MASTER_FETCH_MS);
+  const signal = callerSignal
+    ? AbortSignal.any([callerSignal, timeoutSignal])
+    : timeoutSignal;
   try {
     const res = await fetchImpl(masterUrl, {
-      signal: AbortSignal.timeout(LADDER_REFINE_TIMEOUTS.MASTER_FETCH_MS),
+      redirect: "manual",
+      signal,
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      void res.body?.cancel();
+      return null;
+    }
     return await res.text();
   } catch {
     return null;
@@ -118,6 +173,7 @@ export interface RefinePlaybackLadderResult {
 export async function refinePlaybackLadder(
   playback: PlaybackData,
   fetchImpl: MediaProbeFetch = fetch,
+  signal?: AbortSignal,
 ): Promise<RefinePlaybackLadderResult> {
   const masterRef = playback.streaming.masterPlaylist;
   const masterPath = relativeMasterPlaylistPath(masterRef);
@@ -131,9 +187,18 @@ export async function refinePlaybackLadder(
     return { playback, playbackSourceUrl: masterUrl };
   }
 
+  const allowedOrigins = getAllowedMediaOrigins();
+  if (!isAllowedMediaUrl(masterUrl, allowedOrigins)) {
+    throw new Error("Invalid master playlist origin.");
+  }
+
   const apiQualities = playback.video.qualities ?? [];
   if (apiQualities.length > 0) {
-    const availableFromApi = await filterApiQualities(apiQualities, fetchImpl);
+    const availableFromApi = await filterApiQualities(
+      apiQualities,
+      fetchImpl,
+      signal,
+    );
     if (
       availableFromApi.length > 0 &&
       availableFromApi.length === apiQualities.length
@@ -162,11 +227,11 @@ export async function refinePlaybackLadder(
     }
   }
 
-  const masterText = await fetchMasterText(masterUrl, fetchImpl);
+  const masterText = await fetchMasterText(masterUrl, fetchImpl, signal);
   const mediaDir = masterDirectoryFromPath(masterPath);
 
-  if (!masterText || masterText.includes("404")) {
-    const available = await filterApiQualities(apiQualities, fetchImpl);
+  if (!masterText || !masterText.trimStart().startsWith("#EXTM3U")) {
+    const available = await filterApiQualities(apiQualities, fetchImpl, signal);
     if (available.length === 0) {
       throw new Error("No playable video renditions are available on the CDN.");
     }
@@ -200,6 +265,7 @@ export async function refinePlaybackLadder(
     masterUrl,
     parsed.variants,
     fetchImpl,
+    signal,
   );
 
   if (reachable.length === 0) {
@@ -268,14 +334,27 @@ export type HlsMasterPlaylistBuildResult =
 export async function buildHlsMasterPlaylistResponse(
   relativeMasterPath: string,
   fetchImpl: MediaProbeFetch = fetch,
+  callerSignal?: AbortSignal,
 ): Promise<HlsMasterPlaylistBuildResult> {
   if (!isAllowedMasterPlaylistPath(relativeMasterPath)) {
     return { ok: false, status: 400, message: "Invalid master playlist path" };
   }
 
-  const masterUrl = cdnAbsoluteUrl(relativeMasterPath);
-  const masterText = await fetchMasterText(masterUrl, fetchImpl);
-  if (!masterText) {
+  const safeRelative = relativeMasterPlaylistPath(relativeMasterPath);
+  if (!isSafeRelativeMediaPath(safeRelative)) {
+    return { ok: false, status: 400, message: "Invalid master playlist path" };
+  }
+
+  const routeTimeout = AbortSignal.timeout(
+    LADDER_REFINE_TIMEOUTS.HLS_MASTER_ROUTE_MS,
+  );
+  const routeSignal = callerSignal
+    ? AbortSignal.any([callerSignal, routeTimeout])
+    : routeTimeout;
+
+  const masterUrl = cdnAbsoluteUrl(safeRelative);
+  const masterText = await fetchMasterText(masterUrl, fetchImpl, routeSignal);
+  if (!masterText || !masterText.trimStart().startsWith("#EXTM3U")) {
     return { ok: false, status: 502, message: "Failed to fetch master playlist" };
   }
 
@@ -284,6 +363,7 @@ export async function buildHlsMasterPlaylistResponse(
     masterUrl,
     parsed.variants,
     fetchImpl,
+    routeSignal,
   );
 
   if (reachable.length === 0) {

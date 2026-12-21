@@ -1,6 +1,9 @@
-import { CARD_PLACEHOLDER_BG } from "@/components/UI/RemoteImage";
+import {
+  SKELETON_CHASE_CLASS,
+  skeletonChaseStyle,
+} from "@/constants/skeletonChase";
 
-const SKELETON_COUNT = 5;
+const DEFAULT_SKELETON_COUNT = 10;
 
 const GRID_COLS: Record<number, string> = {
   2: "grid-cols-1 sm:grid-cols-2",
@@ -10,18 +13,30 @@ const GRID_COLS: Record<number, string> = {
   6: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-6",
 };
 
+const MOVIE_GRID_GAP_DEFAULT =
+  "gap-x-2 gap-y-3 sm:gap-x-3 sm:gap-y-4 md:gap-y-5 lg:gap-y-5";
+
+function defaultMovieRowGridClass(columns: number): string {
+  const gridCols =
+    GRID_COLS[columns] ??
+    "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
+  return `grid ${gridCols} ${MOVIE_GRID_GAP_DEFAULT}`;
+}
+
 interface MovieGridSkeletonProps {
   columns?: number;
   fullWidth?: boolean;
+  gridClassName?: string;
+  skeletonCount?: number;
 }
 
 export default function MovieGridSkeleton({
   columns = 4,
   fullWidth = false,
+  gridClassName,
+  skeletonCount = DEFAULT_SKELETON_COUNT,
 }: MovieGridSkeletonProps) {
-  const gridCols =
-    GRID_COLS[columns] ??
-    "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
+  const rowGridClass = gridClassName ?? defaultMovieRowGridClass(columns);
 
   return (
     <div
@@ -29,13 +44,12 @@ export default function MovieGridSkeleton({
       role="status"
       aria-label="Loading content"
     >
-      <div
-        className={`grid ${gridCols} gap-x-2 gap-y-3 sm:gap-x-3 sm:gap-y-4 md:gap-y-5 lg:gap-y-5`}
-      >
-        {Array.from({ length: SKELETON_COUNT }).map((_, index) => (
+      <div className={rowGridClass}>
+        {Array.from({ length: skeletonCount }).map((_, index) => (
           <div
             key={index}
-            className={`w-full aspect-video rounded ${CARD_PLACEHOLDER_BG} animate-pulse`}
+            className={`w-full aspect-video rounded ${SKELETON_CHASE_CLASS}`}
+            style={skeletonChaseStyle(index)}
           />
         ))}
       </div>

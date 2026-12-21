@@ -20,20 +20,27 @@ export function warmTitleDialogChunk(): void {
 export function loadTitleDetailIntoCache(
   queryClient: QueryClient,
   titleId: string,
-): void {
-  if (!titleId) return;
+): Promise<void> {
+  if (!titleId) return Promise.resolve();
 
   const queryKey = queryKeys.title(titleId);
   const existing = queryClient.getQueryData<TitleData>(queryKey);
-  if (existing && !existing.seededFromList) return;
+  if (existing && !existing.seededFromList) return Promise.resolve();
 
   const cachedQuery = queryClient.getQueryCache().find({ queryKey });
-  if (cachedQuery?.state.fetchStatus === "fetching") return;
+  if (cachedQuery?.state.fetchStatus === "fetching") return Promise.resolve();
 
-  void fetchTitleData(titleId)
-    .then((full) => {
-      queryClient.setQueryData(queryKey, full);
-      warmTitleDialogBackdrop(full.content?.backdropPath ?? null);
+  return queryClient
+    .prefetchQuery({
+      queryKey,
+      // Seeded list placeholders are written via setQueryData (marked fresh),
+      // so force staleTime=0 to hydrate full detail while still deduplicating.
+      staleTime: existing?.seededFromList ? 0 : 1000 * 60 * 5,
+      queryFn: async ({ signal }) => {
+        const full = await fetchTitleData(titleId, signal);
+        warmTitleDialogBackdrop(full.content?.backdropPath ?? null);
+        return full;
+      },
     })
     .catch(() => {});
 }
@@ -62,7 +69,8 @@ export function loadTitlePlaybackManifestIntoCache(
 
   void queryClient.prefetchQuery({
     queryKey,
-    queryFn: () => fetchPlaybackManifest(scope, contentId, null, null),
+    queryFn: ({ signal }) =>
+      fetchPlaybackManifest(scope, contentId, null, null, signal),
     staleTime: 1000 * 60 * 5,
   });
 }
@@ -80,6 +88,14 @@ function maybeWarmTitleDialogChunkOnce(): void {
   warmTitleDialogChunk();
 }
 
+export function cancelTitleCardHoverPrefetch(titleId: string): void {
+  const pending = hoverDebounceTimers.get(titleId);
+  if (pending) {
+    clearTimeout(pending);
+    hoverDebounceTimers.delete(titleId);
+  }
+}
+
 /** Debounced hover prefetch — limits burst when scanning a row. */
 export function scheduleTitleCardHoverPrefetch(
   queryClient: QueryClient,
@@ -88,8 +104,7 @@ export function scheduleTitleCardHoverPrefetch(
 ): void {
   if (!titleId) return;
 
-  const pending = hoverDebounceTimers.get(titleId);
-  if (pending) clearTimeout(pending);
+  cancelTitleCardHoverPrefetch(titleId);
 
   hoverDebounceTimers.set(
     titleId,
@@ -107,21 +122,12 @@ export function scheduleTitleCardHoverPrefetch(
       }
 
       hoverPrefetchInflight.add(titleId);
-      loadTitleDetailIntoCache(queryClient, titleId);
       loadTitlePlaybackManifestIntoCache(queryClient, titleId, contentType);
       maybeWarmTitleDialogChunkOnce();
 
-      const releaseHoverSlot = () => {
+      void loadTitleDetailIntoCache(queryClient, titleId).finally(() => {
         hoverPrefetchInflight.delete(titleId);
-      };
-      const titleQuery = queryClient
-        .getQueryCache()
-        .find({ queryKey: queryKeys.title(titleId) });
-      if (titleQuery?.promise) {
-        void titleQuery.promise.finally(releaseHoverSlot);
-      } else {
-        releaseHoverSlot();
-      }
+      });
     }, HOVER_PREFETCH_DEBOUNCE_MS),
   );
 }
@@ -131,9 +137,12 @@ export function prefetchTitleDetail(
   queryClient: QueryClient,
   titleId: string,
   contentType?: SbpContentType | string | null,
+  options?: { includePlayback?: boolean },
 ): void {
-  loadTitleDetailIntoCache(queryClient, titleId);
-  loadTitlePlaybackManifestIntoCache(queryClient, titleId, contentType);
+  void loadTitleDetailIntoCache(queryClient, titleId);
+  if (options?.includePlayback !== false) {
+    loadTitlePlaybackManifestIntoCache(queryClient, titleId, contentType);
+  }
   warmTitleDialogChunk();
   titleDialogChunkWarmed = true;
 }

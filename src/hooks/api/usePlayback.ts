@@ -10,6 +10,7 @@ import { shouldSkipClientLadderRefine } from "@/lib/video/ladderRefineService";
 import { normalizePlayback } from "@/services/playback/playbackAdapter";
 import type { PublicPlaybackPayload } from "@/services/playback/playbackAdapter";
 import { queryKeys } from "@/lib/query/queryKeys";
+import { retryDelay, shouldRetryQuery } from "@/lib/query/retryPolicy";
 
 const shouldRefineHlsLadder = (): boolean =>
   process.env.NEXT_PUBLIC_REFINE_HLS_LADDER !== "false";
@@ -25,10 +26,11 @@ export async function fetchPlaybackManifest(
   contentId: string,
   seasonId?: string | null,
   episodeId?: string | null,
+  signal?: AbortSignal,
 ): Promise<PlaybackData> {
   const response = await customAxios.get<ApiResponse<PublicPlaybackPayload>>(
     requests.fetchPlayback(contentType, contentId, seasonId, episodeId),
-    { _suppressNetworkErrorLog: true },
+    { _suppressNetworkErrorLog: true, signal },
   );
   const playback = normalizePlayback(response.data.data, {
     scope: contentType,
@@ -56,13 +58,16 @@ export const usePlayback = (
       ...queryKeys.playback(contentType, contentId, seasonId, episodeId),
       "manifest",
     ],
-    queryFn: () =>
-      fetchPlaybackManifest(contentType, contentId, seasonId, episodeId),
-    enabled: enabled && !!contentId,
+    queryFn: ({ signal }) =>
+      fetchPlaybackManifest(contentType, contentId, seasonId, episodeId, signal),
+    enabled:
+      enabled &&
+      !!contentId &&
+      !(refineLadder && refineMode === "blocking"),
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 30,
-    retry: 3,
-    retryDelay: (attempt) => Math.min(800 * 2 ** attempt, 4000),
+    retry: (failureCount, error) => shouldRetryQuery(failureCount, error, 2),
+    retryDelay,
     refetchOnWindowFocus: false,
   });
 
@@ -78,10 +83,10 @@ export const usePlayback = (
       ...queryKeys.playback(contentType, contentId, seasonId, episodeId),
       "refined",
     ],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const manifest = manifestQuery.data!;
       try {
-        const refined = await refinePlaybackOnServer(manifest);
+        const refined = await refinePlaybackOnServer(manifest, signal);
         return mergeRefinedPlayback(manifest, refined);
       } catch {
         return manifest;
@@ -90,7 +95,7 @@ export const usePlayback = (
     enabled: shouldRefine,
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 30,
-    retry: 1,
+    retry: false,
     refetchOnWindowFocus: false,
   });
 
@@ -99,17 +104,18 @@ export const usePlayback = (
       ...queryKeys.playback(contentType, contentId, seasonId, episodeId),
       "refined-blocking",
     ],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const manifest = await fetchPlaybackManifest(
         contentType,
         contentId,
         seasonId,
         episodeId,
+        signal,
       );
       if (manifest.streaming.type !== "HLS") return manifest;
       return mergeRefinedPlayback(
         manifest,
-        await refinePlaybackOnServer(manifest),
+        await refinePlaybackOnServer(manifest, signal),
       );
     },
     enabled:
@@ -119,7 +125,8 @@ export const usePlayback = (
       refineMode === "blocking",
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 30,
-    retry: 1,
+    retry: (failureCount, error) => shouldRetryQuery(failureCount, error, 1),
+    retryDelay,
     refetchOnWindowFocus: false,
   });
 
@@ -156,6 +163,11 @@ export const usePlayback = (
       ? blockingRefineQuery.error
       : manifestQuery.error;
 
+  const refetch =
+    refineMode === "blocking"
+      ? blockingRefineQuery.refetch
+      : manifestQuery.refetch;
+
   return {
     data,
     isLoading,
@@ -167,5 +179,6 @@ export const usePlayback = (
     isError,
     error,
     isSuccess: Boolean(data),
+    refetch,
   };
 };

@@ -56,8 +56,17 @@ describe("seedTitleQueryCache", () => {
     });
     seedTitleQueryCache(client, "abc-123", sampleMovie);
 
-    await vi.waitFor(() => expect(fetchTitleData).toHaveBeenCalledWith("abc-123"));
+    await vi.waitFor(() => {
+      const cached = client.getQueryData(queryKeys.title("abc-123")) as
+        | { seededFromList?: boolean }
+        | undefined;
+      expect(cached?.seededFromList).toBeUndefined();
+    });
 
+    expect(fetchTitleData).toHaveBeenCalledWith(
+      "abc-123",
+      expect.any(AbortSignal),
+    );
     const cached = client.getQueryData(queryKeys.title("abc-123")) as {
       seededFromList?: boolean;
       content: { overview?: string; casts?: unknown[] };

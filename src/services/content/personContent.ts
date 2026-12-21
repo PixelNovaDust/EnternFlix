@@ -31,12 +31,14 @@ export function personDetailFromListItem(
 
 export async function fetchPersonData(
   personId: string,
+  signal?: AbortSignal,
 ): Promise<PersonDetailData> {
   if (!personId) {
     throw new Error("Person ID is required");
   }
   const response = await customAxios.get<ApiResponse<PublicPerson>>(
     requests.fetchPersonById(personId),
+    { signal },
   );
   if (!response.data.data) {
     throw new Error("Person not found");

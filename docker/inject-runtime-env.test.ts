@@ -13,7 +13,7 @@ const bundle = [
   'api:"https://bi8s-placeholder-api.local/v1/"',
   'cdn:"https://bi8s-placeholder-cdn.local/"',
   'site:"https://bi8s-placeholder-site.local"',
-  'hosts:"bi8s-placeholder-images.local"',
+  'extraHosts:"bi8s-placeholder-images.local"',
   'version:"__NEXT_PUBLIC_APP_VERSION__"',
   'timeout:"__NEXT_PUBLIC_HTTP_TIMEOUT_MS__"',
   'refine:"__NEXT_PUBLIC_REFINE_HLS_LADDER__"',
@@ -26,7 +26,9 @@ describe("applyRuntimeEnv", () => {
     expect(out).toContain('api:"http://localhost:8080/api/v1/public"');
     expect(out).toContain('cdn:"https://cdn.example.com/"');
     expect(out).toContain('site:"https://app.example.com"');
-    expect(out).toContain('hosts:"cdn.example.com,http://media.local:9000"');
+    expect(out).toContain(
+      'extraHosts:"cdn.example.com,http://media.local:9000"',
+    );
     expect(out).toContain('version:"v1.0.0-65ad8e6fa"');
     expect(out).toContain('timeout:"10000"');
     expect(out).toContain('refine:"true"');
@@ -83,6 +85,50 @@ describe("applyRuntimeEnv", () => {
     expect(out).not.toMatch(
       /; cdn-dev\.emm4bi8s\.dev|cdn-dev\.emm4bi8s\.dev,api/,
     );
+  });
+
+  it("keeps pretty-printed JSON valid when collapsing duplicate image-host remotePatterns", () => {
+    const prettyManifest = `{
+  "images": {
+    "remotePatterns": [
+      {
+        "protocol": "https",
+        "hostname": "bi8s-placeholder-cdn.local",
+        "pathname": "/**"
+      },
+      {
+        "protocol": "https",
+        "hostname": "bi8s-placeholder-images.local",
+        "pathname": "/**"
+      },
+      {
+        "protocol": "http",
+        "hostname": "bi8s-placeholder-images.local",
+        "pathname": "/**"
+      }
+    ],
+    "unoptimized": false
+  }
+}`;
+
+    const parsed = JSON.parse(applyRuntimeEnv(prettyManifest, env)) as {
+      images: {
+        remotePatterns: Array<Record<string, string>>;
+        unoptimized: boolean;
+      };
+    };
+
+    expect(parsed.images.unoptimized).toBe(false);
+    expect(parsed.images.remotePatterns).toEqual([
+      { protocol: "https", hostname: "cdn.example.com", pathname: "/**" },
+      { protocol: "https", hostname: "cdn.example.com", pathname: "/**" },
+      {
+        protocol: "http",
+        hostname: "media.local",
+        port: "9000",
+        pathname: "/**",
+      },
+    ]);
   });
 
   it("is a no-op once placeholders are gone", () => {

@@ -17,6 +17,7 @@ export function useDeferredPreviewStart(
   useEffect(() => {
     if (!enabled) {
       sessionLatchedRef.current = false;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset latched readiness when preview disabled
       setReady(false);
       return;
     }
@@ -51,6 +52,7 @@ export function useDeferredPreviewStart(
   useEffect(() => {
     if (!enabled || !interactionReady) return;
     sessionLatchedRef.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- latch preview readiness once user interacts
     setReady(true);
   }, [enabled, interactionReady]);
 

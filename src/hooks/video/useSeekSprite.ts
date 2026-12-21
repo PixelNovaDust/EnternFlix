@@ -28,35 +28,51 @@ export function useSeekSprite(
 
   useEffect(() => {
     if (!sprite?.vttUrl) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale sprite cues when source disappears
       setCues([]);
       return;
     }
     const vttUrl = resolveMediaUrl(sprite.vttUrl);
-    let cancelled = false;
-    void fetch(vttUrl)
-      .then((res) => res.text())
+    const controller = new AbortController();
+    void fetch(vttUrl, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(`Sprite VTT failed (${res.status})`);
+        return res.text();
+      })
       .then((text) => {
-        if (!cancelled) setCues(parseSpriteVtt(text));
+        if (!controller.signal.aborted) setCues(parseSpriteVtt(text));
       })
       .catch(() => {
-        if (!cancelled) setCues([]);
+        if (!controller.signal.aborted) setCues([]);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [sprite?.vttUrl]);
 
   useEffect(() => {
     if (!sprite?.imageUrl) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale sprite dimensions when source disappears
       setSheetSize(null);
       return;
     }
     const imageUrl = resolveMediaUrl(sprite.imageUrl);
+    let cancelled = false;
     const img = new Image();
     img.onload = () => {
-      setSheetSize({ w: img.naturalWidth, h: img.naturalHeight });
+      if (!cancelled) {
+        setSheetSize({ w: img.naturalWidth, h: img.naturalHeight });
+      }
+    };
+    img.onerror = () => {
+      if (!cancelled) setSheetSize(null);
     };
     img.src = imageUrl;
+    return () => {
+      cancelled = true;
+      img.onload = null;
+      img.onerror = null;
+    };
   }, [sprite?.imageUrl]);
 
   if (!visible || !sprite?.imageUrl || cues.length === 0 || hoverTimeSec < 0) {

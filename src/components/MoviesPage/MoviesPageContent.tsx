@@ -108,7 +108,7 @@ export default function MoviesPageContent({
             fallbackClassName="rounded-none"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-zinc-900 via-zinc-900/40 to-transparent" />
-          <div className="sticky top-16 md:top-[72px] z-40 px-3 sm:px-6 md:px-16 pt-2 pb-1 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 md:gap-4">
+          <div className="sticky top-[var(--navbar-height)] z-30 px-3 sm:px-6 md:px-16 pt-2 pb-1 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3 md:gap-4">
             <h1 className="text-white text-xl sm:text-2xl md:text-3xl lg:text-4xl font-semibold leading-none">
               {pageTitle}
             </h1>
@@ -122,7 +122,7 @@ export default function MoviesPageContent({
                     onClick={() =>
                       setIsTaxonomiesOpen((current) => !current)
                     }
-                    className="flex items-center gap-2 border border-white/70 bg-black/65 px-2.5 py-1.5 text-white font-medium text-[13px] md:text-sm leading-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
+                    className="flex items-center gap-2 border border-white/70 bg-black/65 px-2.5 py-1.5 text-white font-medium text-[13px] md:text-sm leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                     aria-expanded={isTaxonomiesOpen}
                     aria-haspopup="listbox"
                     aria-label="Select genre"
@@ -153,10 +153,11 @@ export default function MoviesPageContent({
                                   <button
                                     type="button"
                                     role="option"
+                                    aria-selected={false}
                                     onClick={() =>
                                       handleTaxonomyClick(section.type, value)
                                     }
-                                    className="inline w-auto max-w-full truncate text-[12px] md:text-[13px] leading-none text-white/90 hover:text-white hover:underline hover:underline-offset-4 transition-colors focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
+                                    className="inline w-auto max-w-full truncate text-[12px] md:text-[13px] leading-none text-white/90 hover:text-white hover:underline hover:underline-offset-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                                   >
                                     {value}
                                   </button>

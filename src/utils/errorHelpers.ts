@@ -24,10 +24,20 @@ export function handleApiError(error: unknown, context: string): AppError {
     });
   } else if (typeof error === "object" && error !== null) {
     const errorObj = error as Record<string, unknown>;
+    const safeContext: Record<string, unknown> = { context };
+    if (typeof errorObj.code === "string" || typeof errorObj.code === "number") {
+      safeContext.errorCode = errorObj.code;
+    }
+    if (typeof errorObj.status === "number") {
+      safeContext.status = errorObj.status;
+    }
+    if (typeof errorObj.name === "string") {
+      safeContext.originalError = errorObj.name;
+    }
     appError = createError(
       String(errorObj.message ?? "Unknown API error"),
       "API_ERROR",
-      { context, ...errorObj },
+      safeContext,
     );
   } else {
     appError = createError("Unknown API error", "API_ERROR", {
@@ -67,6 +77,16 @@ export function formatErrorMessage(error: unknown): string {
 }
 
 export function isNetworkError(error: unknown): boolean {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    const code = (error as { code?: unknown }).code;
+    if (
+      code === "ERR_NETWORK" ||
+      code === "ECONNABORTED" ||
+      code === "ETIMEDOUT"
+    ) {
+      return true;
+    }
+  }
   if (!(error instanceof Error)) return false;
   const msg = error.message.toLowerCase();
   return (

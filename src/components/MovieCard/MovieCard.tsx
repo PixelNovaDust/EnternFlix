@@ -52,9 +52,14 @@ const MovieCard: React.FC<MovieCardProps> = ({
     if (data?.id) {
       prefetchTitleDetail(String(data.id), data.contentType);
     }
-  }, [data?.id, data?.contentType, prefetchTitleDetail]);
+  }, [data, prefetchTitleDetail]);
+
+  const [hoverNudgeX, setHoverNudgeX] = useState(0);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [overlayMounted, setOverlayMounted] = useState(false);
 
   const handleCardMouseEnter = useCallback(() => {
+    setOverlayMounted(true);
     onMouseEnter();
     warmTitleDialog();
   }, [onMouseEnter, warmTitleDialog]);
@@ -69,8 +74,6 @@ const MovieCard: React.FC<MovieCardProps> = ({
     isLast,
   });
   const positionClass = getMovieCardHoverPositionClass(hoverAnchor);
-  const [hoverNudgeX, setHoverNudgeX] = useState(0);
-  const [imageLoaded, setImageLoaded] = useState(false);
 
   useLayoutEffect(() => {
     if (!previewActive || !cardRef.current) {
@@ -107,6 +110,7 @@ const MovieCard: React.FC<MovieCardProps> = ({
   const cardTitle = data?.title?.trim() || "Untitled";
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- hover wrapper around native card button
     <div
       ref={cardRef}
       className="relative w-full aspect-video transition-all duration-300 ease-in-out"
@@ -134,37 +138,39 @@ const MovieCard: React.FC<MovieCardProps> = ({
         />
       </button>
 
-      <MovieCardHoverOverlay
-        backdropUrl={movieData.backdropUrl}
-        positionClass={positionClass}
-        hoverAnchor={hoverAnchor}
-        hoverNudgeX={hoverNudgeX}
-        viewportPosition={viewportPosition}
-        previewActive={previewActive}
-        data={data}
-        navigateToTitle={handleTitleDialog}
-        handleKeyPress={handleKeyPress}
-      >
-        <div data-prevent-title-open className="pointer-events-auto self-start">
-          <MovieCardActionButtons
-            contentId={data?.id?.toString() || ""}
-            title={data?.title || "this title"}
-            contentType={data?.contentType || "MOVIE"}
-            onAddClick={() => {}}
-            onLikeClick={() => {}}
-            onInfoClick={handleTitleDialog}
-            handleKeyPress={handleKeyPress}
-          />
-        </div>
-        <MovieCardMetadata
-          truncatedTitle={movieData.truncatedTitle}
-          releaseYear={movieData.releaseYear}
-          contentType={movieData.contentType}
-          duration={movieData.duration}
-          genres={movieData.genres}
+      {overlayMounted ? (
+        <MovieCardHoverOverlay
+          backdropUrl={movieData.backdropUrl}
+          positionClass={positionClass}
+          hoverAnchor={hoverAnchor}
+          hoverNudgeX={hoverNudgeX}
+          viewportPosition={viewportPosition}
+          previewActive={previewActive}
           data={data}
-        />
-      </MovieCardHoverOverlay>
+          navigateToTitle={handleTitleDialog}
+          handleKeyPress={handleKeyPress}
+        >
+          <div data-prevent-title-open className="pointer-events-auto self-start">
+            <MovieCardActionButtons
+              contentId={data?.id?.toString() || ""}
+              title={data?.title || "this title"}
+              contentType={data?.contentType || "MOVIE"}
+              onAddClick={() => {}}
+              onLikeClick={() => {}}
+              onInfoClick={handleTitleDialog}
+              handleKeyPress={handleKeyPress}
+            />
+          </div>
+          <MovieCardMetadata
+            truncatedTitle={movieData.truncatedTitle}
+            releaseYear={movieData.releaseYear}
+            contentType={movieData.contentType}
+            duration={movieData.duration}
+            genres={movieData.genres}
+            data={data}
+          />
+        </MovieCardHoverOverlay>
+      ) : null}
     </div>
   );
 };

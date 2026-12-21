@@ -2,6 +2,8 @@ import { getImageUrl } from "@/utils/movieHelpers";
 
 const MAX_CONCURRENT_WARMS = 2;
 const MAX_LIST_DIALOG_BACKDROP_WARMS = 8;
+const MAX_WARMED_KEYS = 200;
+const WARM_TIMEOUT_MS = 8_000;
 
 let activeWarms = 0;
 const warmQueue: string[] = [];
@@ -16,8 +18,17 @@ function pumpWarmQueue(): void {
     activeWarms++;
     const img = new Image();
     img.decoding = "async";
+    let done = false;
+    const timer = window.setTimeout(() => {
+      finish();
+    }, WARM_TIMEOUT_MS);
     const finish = () => {
-      activeWarms--;
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      activeWarms = Math.max(0, activeWarms - 1);
       pumpWarmQueue();
     };
     img.onload = finish;
@@ -38,6 +49,10 @@ function enqueueWarmSrc(
     listBackdropWarmCount++;
   }
 
+  if (warmedKeys.size >= MAX_WARMED_KEYS) {
+    const oldest = warmedKeys.values().next().value;
+    if (oldest !== undefined) warmedKeys.delete(oldest);
+  }
   warmedKeys.add(src);
   warmQueue.push(src);
   pumpWarmQueue();

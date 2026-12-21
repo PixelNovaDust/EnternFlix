@@ -24,6 +24,7 @@ vi.mock("next/image", () => ({
     quality?: number;
     onError?: React.ReactEventHandler<HTMLImageElement>;
   }) => (
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
       alt={alt}

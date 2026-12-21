@@ -7,12 +7,8 @@ import {
 } from "@/lib/grid/effectiveGridColumns";
 
 export function useEffectiveGridColumns(preset: GridColumnPreset): number {
-  const [columnCount, setColumnCount] = useState(() =>
-    typeof window !== "undefined"
-      ? getEffectiveColumnCount(window.innerWidth, preset)
-      : preset === "person"
-        ? 2
-        : 4,
+  const [columnCount, setColumnCount] = useState(
+    preset === "person" ? 2 : 4,
   );
 
   useEffect(() => {
@@ -20,7 +16,7 @@ export function useEffectiveGridColumns(preset: GridColumnPreset): number {
       setColumnCount(getEffectiveColumnCount(window.innerWidth, preset));
     };
     update();
-    window.addEventListener("resize", update);
+    window.addEventListener("resize", update, { passive: true });
     return () => window.removeEventListener("resize", update);
   }, [preset]);
 

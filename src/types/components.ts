@@ -353,6 +353,8 @@ export interface MovieGridProps {
   scrollElementRef?: React.RefObject<HTMLElement | null>;
   /** Full Tailwind grid row classes (columns + gaps). Defaults to standard discover spacing. */
   gridClassName?: string;
+  /** Loading placeholder count (default 10). */
+  loadingSkeletonCount?: number;
 }
 
 export interface DialogRendererProps {

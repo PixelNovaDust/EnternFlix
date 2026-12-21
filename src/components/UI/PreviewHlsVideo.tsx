@@ -29,6 +29,7 @@ const PreviewHlsVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
     const playAttemptedRef = useRef(false);
     const frameReportedRef = useRef(false);
     const mutedRef = useRef(muted);
+    const pausedRef = useRef(paused);
     const onReadyRef = useRef(onReady);
     const onTimeUpdateRef = useRef(onTimeUpdate);
     const { attemptPlay, pauseAndReset } = usePendingPreviewPlay();
@@ -36,6 +37,10 @@ const PreviewHlsVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
     useEffect(() => {
       mutedRef.current = muted;
     }, [muted]);
+
+    useEffect(() => {
+      pausedRef.current = paused;
+    }, [paused]);
 
     useEffect(() => {
       onReadyRef.current = onReady;
@@ -63,17 +68,20 @@ const PreviewHlsVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
       };
 
       const attemptPlayOnce = () => {
-        if (cancelled || playAttemptedRef.current) return;
+        if (cancelled || playAttemptedRef.current || pausedRef.current) return;
         playAttemptedRef.current = true;
         void attemptPlay(video, mutedRef.current);
       };
+
+      let detachError: (() => void) | undefined;
+      let detachCanPlay: (() => void) | undefined;
 
       const setup = async () => {
         const Hls = (await import("hls.js")).default;
         if (cancelled) return;
 
         if (Hls.isSupported()) {
-          const hls = new Hls(createPreviewHlsConfig());
+          const hls = new Hls(createPreviewHlsConfig(Hls.DefaultConfig.loader));
           hlsRef.current = hls;
           hls.loadSource(src);
           hls.attachMedia(video);
@@ -92,15 +100,31 @@ const PreviewHlsVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
             notifyReady();
           };
 
+          const onError = (
+            _event: string,
+            data: { fatal?: boolean },
+          ) => {
+            if (!data.fatal || cancelled) return;
+            if (manifestFallback) clearTimeout(manifestFallback);
+            hls.destroy();
+            if (hlsRef.current === hls) {
+              hlsRef.current = null;
+            }
+          };
+
           hls.on(Hls.Events.FRAG_BUFFERED, onFragBuffered);
+          hls.on(Hls.Events.ERROR, onError);
           detachFragBuffered = () => {
             hls.off(Hls.Events.FRAG_BUFFERED, onFragBuffered);
           };
+          detachError = () => {
+            hls.off(Hls.Events.ERROR, onError);
+          };
 
           manifestFallback = setTimeout(() => {
-            if (!playAttemptedRef.current) {
+            if (cancelled || hlsRef.current !== hls) return;
+            if (!playAttemptedRef.current && !pausedRef.current) {
               attemptPlayOnce();
-              notifyReady();
             }
           }, 1200);
           return;
@@ -108,14 +132,14 @@ const PreviewHlsVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
 
         if (video.canPlayType("application/vnd.apple.mpegurl") !== "") {
           video.src = src;
-          video.addEventListener(
-            "canplay",
-            () => {
-              attemptPlayOnce();
-              notifyReady();
-            },
-            { once: true },
-          );
+          const onCanPlay = () => {
+            attemptPlayOnce();
+            notifyReady();
+          };
+          video.addEventListener("canplay", onCanPlay, { once: true });
+          detachCanPlay = () => {
+            video.removeEventListener("canplay", onCanPlay);
+          };
         }
       };
 
@@ -125,6 +149,8 @@ const PreviewHlsVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
         cancelled = true;
         if (manifestFallback) clearTimeout(manifestFallback);
         detachFragBuffered?.();
+        detachError?.();
+        detachCanPlay?.();
         const hls = hlsRef.current;
         if (hls) {
           hls.destroy();
@@ -143,10 +169,13 @@ const PreviewHlsVideo = forwardRef<HTMLVideoElement, PreviewVideoProps>(
     useEffect(() => {
       const video = videoRef.current;
       if (!video) return;
+      const hls = hlsRef.current;
       if (paused) {
         video.pause();
+        hls?.stopLoad();
         return;
       }
+      hls?.startLoad();
       if (playAttemptedRef.current && !video.ended) {
         void safePlay(video);
       }

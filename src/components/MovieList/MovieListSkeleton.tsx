@@ -1,6 +1,11 @@
 import { CARD_PLACEHOLDER_BG } from "@/components/UI/RemoteImage";
+import {
+  SKELETON_CHASE_CLASS,
+  SKELETON_CHASE_SLOTS,
+  skeletonChaseStyle,
+} from "@/constants/skeletonChase";
 
-const SKELETON_COUNT = 5;
+const SKELETON_COUNT = SKELETON_CHASE_SLOTS;
 
 interface MovieListSkeletonProps {
   title?: string;
@@ -29,9 +34,10 @@ export default function MovieListSkeleton({ title }: MovieListSkeletonProps) {
         {Array.from({ length: SKELETON_COUNT }).map((_, index) => (
           <div
             key={index}
-            className={`flex-none w-[200px] sm:w-[240px] md:w-[280px] lg:w-[320px] aspect-video rounded-md ${CARD_PLACEHOLDER_BG} animate-pulse${
+            className={`flex-none w-[200px] sm:w-[240px] md:w-[280px] lg:w-[320px] aspect-video rounded-md ${SKELETON_CHASE_CLASS}${
               index === 0 ? " ml-3 sm:ml-4 md:ml-12" : ""
             }${index === SKELETON_COUNT - 1 ? " mr-3 sm:mr-4 md:mr-12" : ""}`}
+            style={skeletonChaseStyle(index)}
           />
         ))}
       </div>

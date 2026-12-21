@@ -16,6 +16,30 @@ function resolveSbpTypeForWatch(
   return "MOVIE";
 }
 
+/**
+ * Validates that a navigation target is a safe same-origin relative path.
+ * Rejects absolute URLs, protocol-relative URLs, backslashes, and control chars.
+ */
+export function sanitizeInternalRedirectPath(
+  rawPath: string | null | undefined,
+): string | null {
+  if (!rawPath) return null;
+  const trimmed = rawPath.trim();
+  if (!trimmed) return null;
+  if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) return null;
+  if (!/^\/(?!\/)/.test(trimmed)) return null;
+  try {
+    const parsed = new URL(trimmed, "http://local.invalid");
+    if (parsed.origin !== "http://local.invalid") return null;
+    if (!parsed.pathname.startsWith("/") || parsed.pathname.startsWith("//")) {
+      return null;
+    }
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return null;
+  }
+}
+
 export function buildWatchUrl(
   contentId: string | number,
   contentType?: SbpContentType | string | null,
@@ -26,18 +50,14 @@ export function buildWatchUrl(
     id: String(contentId),
     type: typeParam,
   });
-  if (options?.from) {
-    params.set("from", options.from);
+  const safeFrom = sanitizeInternalRedirectPath(options?.from);
+  if (safeFrom) {
+    params.set("from", safeFrom);
   }
   if (options?.search) {
     const extra = new URLSearchParams(options.search.replace(/^\?/, ""));
     extra.forEach((value, key) => {
-      if (
-        key !== "id" &&
-        key !== "type" &&
-        key !== "title" &&
-        key !== "cast"
-      ) {
+      if (key !== "id" && key !== "type" && key !== "from") {
         params.set(key, value);
       }
     });

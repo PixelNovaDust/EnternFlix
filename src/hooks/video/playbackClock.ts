@@ -31,9 +31,16 @@ export function createPlaybackClock(
 ): PlaybackClock {
   let snapshot: PlaybackClockSnapshot = INITIAL_SNAPSHOT;
   const listeners = new Set<() => void>();
-  let rafId: number | null = null;
+  let timerId: ReturnType<typeof setTimeout> | null = null;
   let lastEmitMs = 0;
   const minIntervalMs = 1000 / Math.max(1, uiHz);
+
+  const clearScheduled = () => {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+  };
 
   const emit = () => {
     lastEmitMs = performance.now();
@@ -43,33 +50,23 @@ export function createPlaybackClock(
 
   const scheduleEmit = (immediate?: boolean) => {
     if (immediate) {
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
+      clearScheduled();
       emit();
       return;
     }
 
-    const now = performance.now();
-    if (now - lastEmitMs >= minIntervalMs) {
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
+    const elapsed = performance.now() - lastEmitMs;
+    if (elapsed >= minIntervalMs) {
+      clearScheduled();
       emit();
       return;
     }
 
-    if (rafId !== null) return;
-    rafId = requestAnimationFrame(() => {
-      rafId = null;
-      if (performance.now() - lastEmitMs >= minIntervalMs) {
-        emit();
-      } else {
-        scheduleEmit();
-      }
-    });
+    if (timerId !== null) return;
+    timerId = setTimeout(() => {
+      timerId = null;
+      emit();
+    }, Math.max(0, minIntervalMs - elapsed));
   };
 
   const patch = (
@@ -115,17 +112,11 @@ export function createPlaybackClock(
     reset() {
       snapshot = INITIAL_SNAPSHOT;
       lastEmitMs = 0;
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
+      clearScheduled();
       emit();
     },
     dispose() {
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
+      clearScheduled();
       listeners.clear();
     },
   };

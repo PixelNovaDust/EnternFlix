@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 type Options = {
   loadMoreRef: RefObject<HTMLDivElement | null>;
@@ -10,6 +10,8 @@ type Options = {
   rootMarginPx?: number;
   enabled?: boolean;
 };
+
+const MAX_ATTACH_ATTEMPTS = 60;
 
 /** Fetches the next page when the sentinel intersects (one in-flight fetch at a time). */
 export function useInfiniteScrollSentinel({
@@ -21,25 +23,31 @@ export function useInfiniteScrollSentinel({
   enabled = true,
 }: Options): void {
   const fetchRef = useRef(fetchNextPage);
-  fetchRef.current = fetchNextPage;
-
   const lockRef = useRef(false);
   const hasNextRef = useRef(hasNextPage);
   const busyRef = useRef(isFetchingNextPage);
-  hasNextRef.current = hasNextPage;
-  busyRef.current = isFetchingNextPage;
+
+  useEffect(() => {
+    fetchRef.current = fetchNextPage;
+    hasNextRef.current = hasNextPage;
+    busyRef.current = isFetchingNextPage;
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
   useLayoutEffect(() => {
     if (!enabled || !hasNextPage) return;
 
     let observer: IntersectionObserver | null = null;
     let cancelled = false;
+    let rafId: number | null = null;
+    let attempts = 0;
 
     const attach = () => {
       if (cancelled) return;
       const element = loadMoreRef.current;
       if (!element) {
-        requestAnimationFrame(attach);
+        if (attempts >= MAX_ATTACH_ATTEMPTS) return;
+        attempts += 1;
+        rafId = requestAnimationFrame(attach);
         return;
       }
 
@@ -68,6 +76,7 @@ export function useInfiniteScrollSentinel({
 
     return () => {
       cancelled = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
       observer?.disconnect();
     };
   }, [enabled, hasNextPage, loadMoreRef, rootMarginPx]);

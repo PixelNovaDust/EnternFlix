@@ -21,34 +21,48 @@ export function useSubtitles(
 
   useEffect(() => {
     if (!selectedTrackId || selectedTrackId === "off") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear subtitles immediately when turned off
       setSubtitleCues([]);
       setCurrentSubtitle("");
       return;
     }
 
     const track = subtitleTracks.find((t) => t.id === selectedTrackId);
-    if (!track) return;
+    if (!track) {
+      setSubtitleCues([]);
+      setCurrentSubtitle("");
+      return;
+    }
 
     const fullUrl = resolveMediaUrl(track.url);
+    const controller = new AbortController();
 
-    let cancelled = false;
-    fetch(fullUrl)
-      .then((res) => res.text())
+    fetch(fullUrl, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`Subtitle fetch failed (${res.status})`);
+        }
+        return res.text();
+      })
       .then((vttText) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         setSubtitleCues(parseVTT(vttText));
       })
       .catch((err) => {
+        if (controller.signal.aborted) return;
         logger.error("Failed to load subtitles:", err);
+        setSubtitleCues([]);
+        setCurrentSubtitle("");
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [selectedTrackId, subtitleTracks]);
 
   useEffect(() => {
     if (subtitleCues.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear active cue when cue list empties
       setCurrentSubtitle("");
       return;
     }

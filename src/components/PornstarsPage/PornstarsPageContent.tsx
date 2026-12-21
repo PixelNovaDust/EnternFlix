@@ -6,6 +6,7 @@ import PageLayout from "@/components/Layout/PageLayout";
 import PersonSortDirectionButton from "@/components/PornstarsPage/PersonSortDirectionButton";
 import PersonSortDropdown from "@/components/PornstarsPage/PersonSortDropdown";
 import PersonGrid from "@/components/People/PersonGrid";
+import QueryErrorState from "@/components/UI/QueryErrorState";
 import { usePersonsSearch } from "@/hooks/api/useMovies";
 import { useDialogActions } from "@/hooks/ui/useDialogManager";
 import {
@@ -44,7 +45,6 @@ export default function PornstarsPageContent() {
     isLoading,
     isFetching,
     isError,
-    error,
     refetch,
   } = usePersonsSearch("", sort, direction, true);
 
@@ -58,7 +58,9 @@ export default function PornstarsPageContent() {
   const totalCount =
     peopleData?.pages?.[0]?.pagination.totalElements ?? people.length;
 
-  const isInitialLoading = isLoading && people.length === 0;
+  const showError = people.length === 0 && isError && !isFetching;
+  const showGridSkeleton =
+    people.length === 0 && isLoading && !isError;
   const isResultsRefetching =
     isFetching && !isFetchingNextPage && people.length > 0;
 
@@ -140,7 +142,7 @@ export default function PornstarsPageContent() {
     hasNextPage: Boolean(hasNextPage),
     isFetchingNextPage,
     fetchNextPage,
-    enabled: !isInitialLoading && !isError && people.length > 0,
+    enabled: !showGridSkeleton && people.length > 0,
   });
 
   return (
@@ -153,7 +155,7 @@ export default function PornstarsPageContent() {
           <h1 className="text-white text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-tight leading-none">
             Pornstars
           </h1>
-          {isInitialLoading ? (
+          {showGridSkeleton ? (
             <div
               className="mx-auto mt-3 h-4 w-28 rounded bg-zinc-800/70 animate-pulse sm:h-5 sm:w-32"
               aria-hidden="true"
@@ -180,7 +182,7 @@ export default function PornstarsPageContent() {
             <p className="text-white text-lg sm:text-xl md:text-[22px] lg:text-[30px] font-medium leading-none whitespace-nowrap">
               Pornstars
             </p>
-            {isInitialLoading ? (
+            {showGridSkeleton ? (
               <div
                 className="mt-1 h-3.5 w-24 rounded bg-zinc-800/70 animate-pulse sm:h-4 sm:w-28"
                 aria-hidden="true"
@@ -210,44 +212,30 @@ export default function PornstarsPageContent() {
         </div>
 
         <div className="px-3 sm:px-5 md:px-10 lg:px-14 xl:px-16 pt-1 sm:pt-2 pb-20 sm:pb-24 md:pb-28 lg:pb-32">
-          {isError && people.length === 0 ? (
-            <div className="py-16 text-center">
-              <p className="text-zinc-300 text-lg mb-2">
-                Could not load performers right now.
-              </p>
-              <p className="text-zinc-500 text-sm mb-6 max-w-md mx-auto">
-                {error instanceof Error
-                  ? error.message
-                  : "Check that the API is running and reachable."}
-              </p>
-              <button
-                type="button"
-                onClick={() => refetch()}
-                className="px-5 py-2 rounded bg-white text-black text-sm font-medium hover:bg-zinc-200 transition-colors"
-              >
-                Retry
-              </button>
-            </div>
+          {showError ? (
+            <QueryErrorState
+              message="Could not load performers right now."
+              onRetry={() => void refetch()}
+            />
           ) : (
-            <>
-              <PersonGrid
-                people={people}
-                onPersonClick={handlePersonClick}
-                onCardHover={() => setSortDropdownOpen(false)}
-                isLoading={isInitialLoading}
-                isRefetching={isResultsRefetching}
-                isFetchingNextPage={isFetchingNextPage}
-                virtualize={people.length >= 48}
-              />
-              {hasNextPage ? (
-                <div
-                  ref={loadMoreRef}
-                  className="h-px w-full"
-                  aria-hidden="true"
-                />
-              ) : null}
-            </>
+            <PersonGrid
+              people={people}
+              onPersonClick={handlePersonClick}
+              onCardHover={() => setSortDropdownOpen(false)}
+              isLoading={showGridSkeleton}
+              isRefetching={isResultsRefetching}
+              isFetchingNextPage={isFetchingNextPage}
+              virtualize={people.length >= 48}
+              loadingSkeletonCount={5}
+            />
           )}
+          {hasNextPage ? (
+            <div
+              ref={loadMoreRef}
+              className="h-px w-full"
+              aria-hidden="true"
+            />
+          ) : null}
         </div>
       </section>
     </PageLayout>

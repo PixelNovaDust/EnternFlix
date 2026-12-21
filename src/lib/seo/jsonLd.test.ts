@@ -4,6 +4,7 @@ import {
   buildMovieJsonLd,
   buildTitleJsonLd,
   buildTvSeriesJsonLd,
+  serializeJsonLd,
 } from "@/lib/seo/jsonLd";
 import type { Movie } from "@/types/movie";
 
@@ -84,5 +85,19 @@ describe("jsonLd builders", () => {
     expect(data.isPartOf).toEqual({
       "@id": expect.stringContaining("#website"),
     });
+  });
+
+  it("escapes script-breaking characters in serializeJsonLd", () => {
+    const serialized = serializeJsonLd({
+      name: "</script><script>alert(1)</script>&\u2028\u2029",
+    });
+    expect(serialized).not.toContain("</script>");
+    expect(serialized).toContain("\\u003c/script\\u003e");
+    expect(serialized).toContain("\\u0026");
+    expect(serialized).toContain("\\u2028");
+    expect(serialized).toContain("\\u2029");
+    expect(JSON.parse(serialized).name).toBe(
+      "</script><script>alert(1)</script>&\u2028\u2029",
+    );
   });
 });

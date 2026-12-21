@@ -50,7 +50,7 @@ export function TitleDialogPlaybackProvider({
   const previewPath = data?.preview?.path;
   const qualityTier = useMemo(
     () => resolvePlaybackQualityIconTier(data),
-    [data?.maxResolution, data?.video?.qualities],
+    [data],
   );
 
   return (

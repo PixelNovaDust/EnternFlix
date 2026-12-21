@@ -74,6 +74,7 @@ const MovieCardItem = memo(function MovieCardItem({
   };
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- hover wrapper around native card button
     <div
       className={`group/item relative z-0 w-full aspect-video transition-all duration-300 ease-in-out ${
         disableHover ? "" : "hover:z-card-hover focus-within:z-card-hover"
@@ -182,6 +183,7 @@ function MovieGrid({
   virtualize = false,
   scrollElementRef,
   gridClassName,
+  loadingSkeletonCount = 10,
 }: MovieGridProps) {
   const handleKeyPress = useKeyboardHandler();
 
@@ -213,7 +215,14 @@ function MovieGrid({
   );
 
   if (isLoading) {
-    return <MovieGridSkeleton columns={columns} fullWidth={fullWidth} />;
+    return (
+      <MovieGridSkeleton
+        columns={columns}
+        fullWidth={fullWidth}
+        gridClassName={gridClassName}
+        skeletonCount={loadingSkeletonCount}
+      />
+    );
   }
 
   const rowGridClass =

@@ -8,6 +8,7 @@ import DialogActionButtons from "./DialogActionButtons";
 import { DialogVideoSectionProps } from "@/types/title";
 import { useTitleDialogPreviewPath } from "@/contexts/TitleDialogPlaybackContext";
 import { TITLE_DIALOG_HERO_CLASS } from "./titleDialogHeroMetrics";
+import { safePlay } from "@/utils/videoPlayback";
 
 export default function DialogVideoSection({
   data,
@@ -34,7 +35,7 @@ export default function DialogVideoSection({
       setVideoEnded(false);
       setIsVideoPlaying(false);
       videoRef.current.currentTime = 0;
-      void videoRef.current.play();
+      void safePlay(videoRef.current);
     }
   };
 
@@ -51,8 +52,6 @@ export default function DialogVideoSection({
             onVideoEnded={handleVideoEnded}
             onVideoLoaded={handleVideoLoaded}
           />
-
-          <div className="absolute inset-0 bg-gradient-to-t from-zinc-900 via-zinc-900/40 to-transparent" />
 
           <CircularButton
             onClick={onClose}

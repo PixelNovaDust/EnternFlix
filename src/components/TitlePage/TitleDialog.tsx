@@ -17,6 +17,7 @@ import {
   TitleDialogBodySkeleton,
   TitleDialogHeroSkeleton,
 } from "./titleDialogSkeletonParts";
+import { getUserFriendlyErrorMessage } from "@/utils/errorHelpers";
 
 function TitleDialogLoadingView({ onClose }: { onClose?: () => void }) {
   return (
@@ -54,7 +55,7 @@ export default function TitleDialog({
     return () => {
       document.title = originalTitle;
     };
-  }, [isOpen, data?.content?.title]);
+  }, [isOpen, data]);
 
   const handleExploreClick = useCallback(
     (
@@ -93,7 +94,9 @@ export default function TitleDialog({
       {({ handleClose, handleBack }) => {
         const requestClose = onBack ? handleBack : handleClose;
 
-        if (error) {
+        const displayContent = data?.content;
+
+        if (error && !displayContent) {
           return (
             <div className="relative flex items-center justify-center h-96">
               <button
@@ -119,19 +122,18 @@ export default function TitleDialog({
               <div className="text-center">
                 <h1 className="text-2xl text-white mb-4">Oops!</h1>
                 <p className="text-gray-400">
-                  {error instanceof Error ? error.message : "Content not found"}
+                  {getUserFriendlyErrorMessage(error)}
                 </p>
               </div>
             </div>
           );
         }
 
-        const seededContent = data?.content;
-        if (seededContent) {
+        if (displayContent) {
           return (
             <div className="relative transition-all duration-500 ease-in-out">
               <DialogBanner
-                data={seededContent}
+                data={displayContent}
                 mediaType={data!.mediaType}
                 detailLoading={!isTitleDetailReady(data)}
                 onClose={requestClose}

@@ -22,4 +22,17 @@ describe("previewSession", () => {
     releasePreviewSession("card");
     expect(getPreviewSessionOwner()).toBe(null);
   });
+
+  it("enforces strict priority so equal or lower owners cannot ping-pong", () => {
+    expect(claimPreviewSession("title-dialog")).toBe(true);
+    expect(claimPreviewSession("card", { preempt: true })).toBe(false);
+    expect(claimPreviewSession("banner", { preempt: true })).toBe(false);
+    expect(getPreviewSessionOwner()).toBe("title-dialog");
+    releasePreviewSession("title-dialog");
+
+    expect(claimPreviewSession("card")).toBe(true);
+    expect(claimPreviewSession("title-dialog", { preempt: true })).toBe(true);
+    expect(getPreviewSessionOwner()).toBe("title-dialog");
+    releasePreviewSession("title-dialog");
+  });
 });

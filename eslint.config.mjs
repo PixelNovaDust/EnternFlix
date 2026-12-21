@@ -25,8 +25,8 @@ export default [
       "jsx-a11y/mouse-events-have-key-events": "warn",
       "jsx-a11y/no-autofocus": "warn",
       "jsx-a11y/no-static-element-interactions": "warn",
-      // React 19 + React Compiler optimization hints; downgraded so they don't
-      // fail CI on legitimate patterns. Address case-by-case during refactors.
+      // React 19 + React Compiler optimization hints (note: `npm run lint`
+      // uses `--max-warnings=0`, so warnings still fail CI until resolved).
       "react-hooks/set-state-in-effect": "warn",
       "react-hooks/purity": "warn",
       "react-hooks/component-hook-factories": "warn",

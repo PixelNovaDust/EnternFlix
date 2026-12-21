@@ -143,13 +143,30 @@ export function formatTime(seconds: number): string {
   return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
 }
 
+function stripVttTags(text: string): string {
+  return text.replace(/<\/?[^>]+>/g, "");
+}
+
 export function parseVTT(vttText: string): SubtitleCue[] {
   const cues: SubtitleCue[] = [];
-  const lines = vttText.split("\n");
+  const lines = vttText.replace(/\r\n/g, "\n").split("\n");
   let i = 0;
 
   while (i < lines.length) {
     const line = lines[i].trim();
+
+    if (
+      line === "STYLE" ||
+      line === "REGION" ||
+      line === "NOTE" ||
+      line.startsWith("NOTE ")
+    ) {
+      i++;
+      while (i < lines.length && lines[i].trim() !== "") {
+        i++;
+      }
+      continue;
+    }
 
     if (line.includes("-->")) {
       const [startStr, endStr] = line.split("-->").map((s) => s.trim());
@@ -159,7 +176,10 @@ export function parseVTT(vttText: string): SubtitleCue[] {
       i++;
       let text = "";
       while (i < lines.length && lines[i].trim() !== "") {
-        text += (text ? "\n" : "") + lines[i].trim();
+        const cleaned = stripVttTags(lines[i].trim());
+        if (cleaned) {
+          text += (text ? "\n" : "") + cleaned;
+        }
         i++;
       }
 
@@ -174,12 +194,24 @@ export function parseVTT(vttText: string): SubtitleCue[] {
 }
 
 export function parseVTTTimestamp(timestamp: string): number {
-  const parts = timestamp.split(":");
+  const clean = timestamp.trim().split(/\s+/)[0] ?? "";
+  const parts = clean.split(":");
   if (parts.length === 3) {
     const hours = parseFloat(parts[0]);
     const minutes = parseFloat(parts[1]);
     const seconds = parseFloat(parts[2].replace(",", "."));
+    if (!Number.isFinite(hours) || !Number.isFinite(minutes) || !Number.isFinite(seconds)) {
+      return 0;
+    }
     return hours * 3600 + minutes * 60 + seconds;
+  }
+  if (parts.length === 2) {
+    const minutes = parseFloat(parts[0]);
+    const seconds = parseFloat(parts[1].replace(",", "."));
+    if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) {
+      return 0;
+    }
+    return minutes * 60 + seconds;
   }
   return 0;
 }
