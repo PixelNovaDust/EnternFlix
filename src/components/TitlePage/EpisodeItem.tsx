@@ -6,7 +6,6 @@ import type { EpisodeItemProps } from "@/types/components";
 import { useTransition } from "@/contexts/TransitionContext";
 import { useDialogActions } from "@/hooks/ui/useDialogManager";
 import { buildWatchUrl } from "@/utils/contentHelpers";
-import { lockWatchLandscapeOrientation } from "@/utils/watchLandscape";
 import { usePrefetchWatchPlayback } from "@/hooks/api/usePrefetchWatchPlayback";
 import { getImageUrl } from "@/utils/movieHelpers";
 import { memo } from "react";
@@ -48,7 +47,6 @@ function EpisodeItem({
         episode.seasonId,
         episode.episodeId,
       );
-      void lockWatchLandscapeOrientation();
       navigateWithTransition(watchUrl, dismissAllDialogs, { delayMs: 0 });
     }
   };

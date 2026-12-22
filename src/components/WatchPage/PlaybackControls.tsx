@@ -173,7 +173,7 @@ export default function PlaybackControls({
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- hover visibility wrapper around interactive player controls
     <div
       className={`absolute bottom-0 left-0 right-0 z-20 transition-opacity duration-300 ${
-        showControls ? "opacity-100" : "opacity-0"
+        showControls ? "opacity-100" : "opacity-0 pointer-events-none"
       }`}
       onMouseEnter={onPointerEnterControls}
       onMouseLeave={onPointerLeaveControls}
@@ -190,6 +190,7 @@ export default function PlaybackControls({
         {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- keyboard seeking lives on the inner [data-progress-track] slider */}
         <div
           className="relative flex-1 py-2.5 -my-2.5 cursor-pointer group"
+          data-progress-hit-area
           onClick={(e) => {
             if (duration <= 0) return;
             const track = e.currentTarget.querySelector("[data-progress-track]");

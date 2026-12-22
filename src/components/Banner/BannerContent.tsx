@@ -6,7 +6,6 @@ import { BannerContentProps } from "@/types/components";
 import { useTransition } from "@/contexts/TransitionContext";
 import { useDialogActions } from "@/hooks/ui/useDialogManager";
 import { buildWatchUrl } from "@/utils/contentHelpers";
-import { lockWatchLandscapeOrientation } from "@/utils/watchLandscape";
 import { usePrefetchWatchPlayback } from "@/hooks/api/usePrefetchWatchPlayback";
 
 export default function BannerContent({
@@ -46,7 +45,6 @@ export default function BannerContent({
       from: pathname,
       search: currentParams,
     });
-    void lockWatchLandscapeOrientation();
     navigateWithTransition(watchUrl, dismissAllDialogs, { delayMs: 0 });
   };
 

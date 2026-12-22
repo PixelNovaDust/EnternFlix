@@ -25,6 +25,13 @@ export function useControlsVisibility(isPlaying: boolean) {
     }, VIDEO_CONTROLS.CONTROLS_HIDE_DELAY);
   }, [isPlaying, clearHideTimeout]);
 
+  const hideControls = useCallback(() => {
+    clearHideTimeout();
+    pointerInControlsRef.current = false;
+    if (!isPlaying) return;
+    setShowControls(false);
+  }, [isPlaying, clearHideTimeout]);
+
   const revealControls = useCallback(() => {
     setShowControls(true);
     if (pointerInControlsRef.current) {
@@ -33,6 +40,18 @@ export function useControlsVisibility(isPlaying: boolean) {
     }
     scheduleHide();
   }, [scheduleHide, clearHideTimeout]);
+
+  const toggleControls = useCallback(() => {
+    if (!isPlaying) {
+      revealControls();
+      return;
+    }
+    if (showControls) {
+      hideControls();
+    } else {
+      revealControls();
+    }
+  }, [isPlaying, showControls, hideControls, revealControls]);
 
   const handleMouseMove = useCallback(() => {
     revealControls();
@@ -70,6 +89,8 @@ export function useControlsVisibility(isPlaying: boolean) {
   return {
     showControls,
     revealControls,
+    hideControls,
+    toggleControls,
     handleMouseMove,
     handleMouseLeave,
     handleControlsPointerEnter,

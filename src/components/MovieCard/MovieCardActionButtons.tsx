@@ -5,7 +5,6 @@ import { MovieCardActionButtonsProps } from "@/types/components";
 import { useTransition } from "@/contexts/TransitionContext";
 import { useDialogActions } from "@/hooks/ui/useDialogManager";
 import { buildWatchUrl } from "@/utils/contentHelpers";
-import { lockWatchLandscapeOrientation } from "@/utils/watchLandscape";
 import { usePrefetchWatchPlayback } from "@/hooks/api/usePrefetchWatchPlayback";
 
 export default function MovieCardActionButtons({
@@ -29,7 +28,6 @@ export default function MovieCardActionButtons({
       typeof window === "undefined" ? "" : window.location.search;
 
     prefetchWatchPlayback(String(contentId), contentType);
-    void lockWatchLandscapeOrientation();
     navigateWithTransition(
       buildWatchUrl(contentId, contentType, {
         from: pathname,

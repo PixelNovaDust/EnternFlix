@@ -59,4 +59,36 @@ describe("useControlsVisibility", () => {
     });
     expect(result.current.showControls).toBe(false);
   });
+
+  it("toggles controls visibility when playing and keeps them visible when paused", () => {
+    const { result, rerender } = renderHook(
+      ({ isPlaying }) => useControlsVisibility(isPlaying),
+      { initialProps: { isPlaying: true } },
+    );
+
+    expect(result.current.showControls).toBe(true);
+
+    act(() => {
+      result.current.toggleControls();
+    });
+    expect(result.current.showControls).toBe(false);
+
+    act(() => {
+      result.current.toggleControls();
+    });
+    expect(result.current.showControls).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(VIDEO_CONTROLS.CONTROLS_HIDE_DELAY);
+    });
+    expect(result.current.showControls).toBe(false);
+
+    rerender({ isPlaying: false });
+    expect(result.current.showControls).toBe(true);
+
+    act(() => {
+      result.current.toggleControls();
+    });
+    expect(result.current.showControls).toBe(true);
+  });
 });

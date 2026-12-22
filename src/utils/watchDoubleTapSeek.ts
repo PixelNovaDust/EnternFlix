@@ -19,6 +19,31 @@ export function resolveWatchDoubleTapZone(
   return "center";
 }
 
+/**
+ * Resolves the tap/click zone from viewport coordinates, accounting for
+ * 90deg CSS `.force-landscape` rotation when the device is in portrait mode.
+ */
+export function resolveWatchPlayerZone(
+  clientX: number,
+  clientY: number,
+  rect: { left: number; top: number; width: number; height: number },
+  isRotatedLandscape: boolean,
+  edgeFraction: number = VIDEO_CONTROLS.DOUBLE_TAP_EDGE_ZONE_FRACTION,
+): WatchDoubleTapZone {
+  if (isRotatedLandscape) {
+    return resolveWatchDoubleTapZone(
+      clientY - rect.top,
+      rect.height,
+      edgeFraction,
+    );
+  }
+  return resolveWatchDoubleTapZone(
+    clientX - rect.left,
+    rect.width,
+    edgeFraction,
+  );
+}
+
 export function watchDoubleTapSeekDelta(
   zone: WatchDoubleTapZone,
 ): number | null {

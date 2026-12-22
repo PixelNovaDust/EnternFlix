@@ -8,7 +8,6 @@ import { DialogActionButtonsProps } from "@/types/title";
 import { useTransition } from "@/contexts/TransitionContext";
 import { useDialogActions } from "@/hooks/ui/useDialogManager";
 import { buildWatchUrl } from "@/utils/contentHelpers";
-import { lockWatchLandscapeOrientation } from "@/utils/watchLandscape";
 import { usePrefetchWatchPlayback } from "@/hooks/api/usePrefetchWatchPlayback";
 
 function DialogActionButtons({
@@ -38,7 +37,6 @@ function DialogActionButtons({
     }
 
     prefetchWatchPlayback(contentId, contentType);
-    void lockWatchLandscapeOrientation();
     navigateWithTransition(
       buildWatchUrl(contentId, contentType, {
         from: pathname,

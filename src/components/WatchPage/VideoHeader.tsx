@@ -13,10 +13,12 @@ export default function VideoHeader({
   onReport,
   forceVisible = false,
 }: VideoHeaderProps) {
+  const visible = showControls || forceVisible;
+
   return (
     <div
-      className={`absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-2 transition-opacity duration-300 sm:p-5 md:p-6 lg:p-8 ${
-        showControls || forceVisible ? "opacity-100" : "opacity-0"
+      className={`pointer-events-none absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-2 transition-opacity duration-300 sm:p-5 md:p-6 lg:p-8 ${
+        visible ? "opacity-100 [&_button]:pointer-events-auto" : "opacity-0"
       }`}
     >
       <button

@@ -41,7 +41,7 @@ interface HLSVideoPlayerProps {
   onBufferProgress?: () => void;
   onBufferingChange?: (buffering: boolean) => void;
   onDurationChange: (duration: number) => void;
-  onVideoClick: () => void;
+  onVideoClick: (event?: React.MouseEvent<HTMLVideoElement>) => void;
 }
 
 type HlsStatic = typeof import("hls.js").default;
@@ -188,6 +188,7 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
         videoUrl.includes("/api/media/hls-master");
 
       const notifyReady = () => {
+        void safePlay(video);
         cb.current.onManifestParsed();
       };
 
@@ -571,6 +572,7 @@ const HLSVideoPlayer = forwardRef<HTMLVideoElement, HLSVideoPlayerProps>(
         className={`w-full h-full object-contain transition-opacity duration-200 ${
           showVideo ? "opacity-100" : "opacity-0"
         }`}
+        autoPlay
         playsInline
         onClick={onVideoClick}
         aria-label="Video player"
