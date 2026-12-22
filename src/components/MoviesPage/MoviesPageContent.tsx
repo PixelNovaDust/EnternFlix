@@ -183,7 +183,7 @@ export default function MoviesPageContent({
         </div>
       )}
 
-      <div className="relative z-10 space-y-2 -mt-32 md:-mt-40 lg:-mt-48">
+      <div className="relative -mt-24 sm:-mt-32 md:-mt-40 lg:-mt-48 z-10 space-y-6 min-w-0">
         {movieLists.map((list) => (
           <MovieList
             key={list.hookName}

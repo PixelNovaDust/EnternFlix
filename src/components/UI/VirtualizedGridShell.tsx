@@ -43,6 +43,7 @@ function useRowMetrics(
   columnCount: number,
   aspectRatio: number,
   columnPreset: GridColumnPreset,
+  scrollElementRef?: React.RefObject<HTMLElement | null>,
 ) {
   const [scrollMargin, setScrollMargin] = useState(0);
   const [rowHeight, setRowHeight] = useState(180);
@@ -53,7 +54,13 @@ function useRowMetrics(
 
     const measure = () => {
       const rect = el.getBoundingClientRect();
-      setScrollMargin(rect.top + window.scrollY);
+      const scrollEl = scrollElementRef?.current;
+      if (scrollEl) {
+        const scrollRect = scrollEl.getBoundingClientRect();
+        setScrollMargin(rect.top - scrollRect.top + scrollEl.scrollTop);
+      } else {
+        setScrollMargin(rect.top + window.scrollY);
+      }
       setRowHeight(
         estimateGridRowHeightPx({
           containerWidth: el.clientWidth,
@@ -73,7 +80,7 @@ function useRowMetrics(
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [listRef, columnCount, aspectRatio, columnPreset]);
+  }, [listRef, columnCount, aspectRatio, columnPreset, scrollElementRef]);
 
   return { scrollMargin, rowHeight };
 }
@@ -192,11 +199,12 @@ function ElementVirtualizedGridShell<T>({
   const listRef = useRef<HTMLDivElement>(null);
   const columnCount = useEffectiveGridColumns(props.columnPreset);
   const rowCount = Math.ceil(props.items.length / Math.max(1, columnCount));
-  const { rowHeight } = useRowMetrics(
+  const { scrollMargin, rowHeight } = useRowMetrics(
     listRef,
     columnCount,
     props.aspectRatio,
     props.columnPreset,
+    scrollElementRef,
   );
 
   // eslint-disable-next-line react-hooks/incompatible-library -- @tanstack/react-virtual hook is intentionally unmemoizable
@@ -204,6 +212,7 @@ function ElementVirtualizedGridShell<T>({
     count: rowCount,
     estimateSize: () => rowHeight,
     overscan: ROW_OVERSCAN,
+    scrollMargin,
     getScrollElement: () => scrollElementRef.current,
   });
 
@@ -237,7 +246,9 @@ function ElementVirtualizedGridShell<T>({
                   : `absolute left-0 top-0 w-full ${rowGapClass}`
               }
               style={{
-                transform: `translateY(${virtualRow.start}px)`,
+                transform: `translateY(${
+                  virtualRow.start - virtualizer.options.scrollMargin
+                }px)`,
               }}
             >
               <div className={props.gridClassName}>

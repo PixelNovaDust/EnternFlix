@@ -1,27 +1,29 @@
 import { useEffect, useState } from "react";
 import {
-  WATCH_LANDSCAPE_MEDIA_QUERY,
+  WATCH_PORTRAIT_MEDIA_QUERY,
   lockWatchLandscapeOrientation,
   unlockWatchLandscapeOrientation,
 } from "@/utils/watchLandscape";
 
-/** True on tablet/phone viewports; locks orientation and enables `.force-landscape` on watch. */
+/**
+ * Locks device orientation to landscape on the watch route and returns whether
+ * the viewport is portrait (apply `.force-landscape` CSS when true).
+ */
 export function useWatchLandscapeMode(): boolean {
-  const [active, setActive] = useState(false);
+  const [isPortrait, setIsPortrait] = useState(false);
 
   useEffect(() => {
-    const mq = window.matchMedia(WATCH_LANDSCAPE_MEDIA_QUERY);
-    const sync = () => setActive(mq.matches);
+    const mq = window.matchMedia(WATCH_PORTRAIT_MEDIA_QUERY);
+    const sync = () => setIsPortrait(mq.matches);
     sync();
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
 
   useEffect(() => {
-    if (!active) return;
     void lockWatchLandscapeOrientation();
     return () => unlockWatchLandscapeOrientation();
-  }, [active]);
+  }, []);
 
-  return active;
+  return isPortrait;
 }

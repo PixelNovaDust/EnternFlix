@@ -245,8 +245,8 @@
     z-index: 90;
   }
 
-  /* Forces the video player container to render in landscape mode on screens < 1024px when held in portrait orientation. */
-  @media (max-width: 1023px) and (orientation: portrait) {
+  /* Watch route: portrait viewports use a landscape player layout on every device size. */
+  @media (orientation: portrait) {
     .force-landscape {
       width: 100vh !important;
       height: 100vw !important;

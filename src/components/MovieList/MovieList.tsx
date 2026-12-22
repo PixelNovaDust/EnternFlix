@@ -69,19 +69,20 @@ const MovieList: React.FC<MovieListProps> = ({ hookName, title }) => {
 
   const handleExploreClick = useCallback(() => {
     const discoverParams = getDiscoverExploreParams(hookName);
+    const previewMovies = movies.slice(0, 20);
     if (discoverParams) {
       openExploreDialog(
         title,
-        movies,
+        previewMovies,
         undefined,
         discoverParams.type,
         discoverParams.content,
-        true,
+        false,
       );
       return;
     }
 
-    openExploreDialog(title, movies);
+    openExploreDialog(title, previewMovies);
   }, [openExploreDialog, title, movies, hookName]);
 
   const handleMovieClick = useCallback(

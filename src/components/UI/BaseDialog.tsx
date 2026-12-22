@@ -18,6 +18,7 @@ export default function BaseDialog({
   ariaLabel,
   ariaLabelledBy,
   overlayClassName = "",
+  scrollContainerRef,
 }: BaseDialogProps) {
   const [isClosing, setIsClosing] = useState(false);
   const [isEntering, setIsEntering] = useState(false);
@@ -145,6 +146,7 @@ export default function BaseDialog({
 
   return createPortal(
     <div
+      ref={scrollContainerRef}
       className={`fixed inset-0 bg-black/50 overflow-y-auto no-scrollbar [overflow-anchor:none] z-dynamic transition-opacity duration-500 ease-in-out ${
         isClosing ? "opacity-0" : isEntering ? "opacity-100" : "opacity-0"
       } ${overlayClassName}`}

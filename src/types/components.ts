@@ -416,6 +416,7 @@ export interface BaseDialogProps {
         handleClose: () => void;
         handleBack: () => void;
       }) => ReactNode);
+  scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
   zIndex?: number;
   className?: string;
   overlayClassName?: string;

@@ -41,11 +41,14 @@ export default function ExploreDialog({
   searchFilters,
 }: ExploreDialogProps) {
   const loadMoreRef = useRef<HTMLDivElement>(null);
-  const exploreScrollRef = useRef<HTMLDivElement>(null);
+  const dialogScrollRef = useRef<HTMLDivElement>(null);
   const paginationLockRef = useRef(false);
   const [gridMounted, setGridMounted] = useState(false);
 
   const isSearchExplore = Boolean(searchFilters);
+  const isDiscoverTwentyCap =
+    !isSearchExplore &&
+    (discoverType === "recent" || discoverType === "latest");
   const performersInExplore = showsPerformersInExploreFilters(searchFilters);
 
   useEffect(() => {
@@ -103,7 +106,7 @@ export default function ExploreDialog({
     }
 
     if (!isPaginationEnabled) {
-      return initialMovies;
+      return (initialMovies || []).slice(0, 20);
     }
 
     if (
@@ -111,22 +114,23 @@ export default function ExploreDialog({
       typeof paginatedData !== "object" ||
       !("pages" in paginatedData)
     ) {
-      return initialMovies || [];
+      return (initialMovies || []).slice(0, 20);
     }
 
     const pages = paginatedData.pages;
     if (!Array.isArray(pages) || pages.length === 0) {
-      return initialMovies || [];
+      return (initialMovies || []).slice(0, 20);
     }
 
-    return pages.flatMap((page) => {
+    const flattened = pages.flatMap((page) => {
       if (!page || typeof page !== "object" || !("items" in page)) {
         return [];
       }
       const itemsArray = (page as DiscoverPageData).items;
       return Array.isArray(itemsArray) ? itemsArray : [];
     });
-  }, [paginatedData, initialMovies, isPaginationEnabled, isSearchExplore, searchData]);
+    return isDiscoverTwentyCap ? flattened.slice(0, 20) : flattened;
+  }, [paginatedData, initialMovies, isPaginationEnabled, isSearchExplore, searchData, isDiscoverTwentyCap]);
 
   const allPersons = useMemo(() => {
     if (!isSearchExplore) return [];
@@ -136,7 +140,11 @@ export default function ExploreDialog({
 
   const searchScope = searchData?.pages?.[0]?.scope;
 
-  const effectiveHasNext = isSearchExplore ? hasNextSearchPage : hasNextPage;
+  const effectiveHasNext = isSearchExplore
+    ? hasNextSearchPage
+    : isDiscoverTwentyCap
+      ? false
+      : hasNextPage;
   const effectiveFetchingNext = isSearchExplore
     ? isFetchingNextSearchPage
     : isFetchingNextPage;
@@ -234,6 +242,7 @@ export default function ExploreDialog({
       zIndex={zIndex}
       ariaLabel={`${title} collection`}
       contentAlignment="start"
+      scrollContainerRef={dialogScrollRef}
       className="w-[98vw] sm:w-[96vw] md:w-[94vw] lg:w-[92vw] xl:w-[90vw] max-w-[1600px] relative min-h-[90vh]"
     >
       {({ handleClose }) => (
@@ -245,10 +254,7 @@ export default function ExploreDialog({
             showBackButton={showBackButton}
             variant="default"
           />
-          <div
-            ref={exploreScrollRef}
-            className="max-h-[calc(90vh-4.5rem)] overflow-y-auto px-6 sm:px-10 md:px-14 lg:px-16 xl:px-20 no-scrollbar"
-          >
+          <div className="px-6 sm:px-10 md:px-14 lg:px-16 xl:px-20">
             {gridMounted ? (
               <div className="space-y-8 pb-6">
                 {showExploreError ? (
@@ -268,7 +274,7 @@ export default function ExploreDialog({
                     virtualize={
                       isSearchExplore ? allMovies.length > 24 : isPaginationEnabled
                     }
-                    scrollElementRef={exploreScrollRef}
+                    scrollElementRef={dialogScrollRef}
                     isLoading={
                       (isPaginationEnabled || isSearchExplore) &&
                       effectiveLoading &&
@@ -285,7 +291,7 @@ export default function ExploreDialog({
                       onPersonClick={handlePersonClick}
                       eagerLoadCount={12}
                       virtualize={allPersons.length > 24}
-                      scrollElementRef={exploreScrollRef}
+                      scrollElementRef={dialogScrollRef}
                       isLoading={
                         isSearchExplore &&
                         effectiveLoading &&

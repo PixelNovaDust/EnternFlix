@@ -1,5 +1,8 @@
-/** Tablets / phones: watch UI uses forced landscape layout below this width. */
+/** Narrow viewports: touch-first watch gestures and layout helpers. */
 export const WATCH_LANDSCAPE_MEDIA_QUERY = "(max-width: 1023px)";
+
+/** When true, watch UI rotates into landscape layout (all screen sizes). */
+export const WATCH_PORTRAIT_MEDIA_QUERY = "(orientation: portrait)";
 
 type OrientableScreen = ScreenOrientation & {
   lock?: (orientation: "landscape") => Promise<void>;
@@ -12,7 +15,6 @@ export function isWatchLandscapeViewport(): boolean {
 }
 
 export async function lockWatchLandscapeOrientation(): Promise<void> {
-  if (!isWatchLandscapeViewport()) return;
   const orientation = screen.orientation as OrientableScreen | undefined;
   if (!orientation?.lock) return;
   try {
