@@ -26,7 +26,7 @@ import { useWatchLandscapeMode } from "@/hooks/video/useWatchLandscapeMode";
 import { isWatchLandscapeViewport } from "@/utils/watchLandscape";
 import {
   isWatchDoubleTapSeekPair,
-  resolveWatchDoubleTapZone,
+  resolveWatchPlayerZone,
   watchDoubleTapSeekDelta,
   type WatchDoubleTapZone,
 } from "@/utils/watchDoubleTapSeek";
@@ -109,7 +109,7 @@ export default function WatchPageContent({
   } = useHLSPlayer();
   const { isFullscreen, toggleFullscreen, exitFullscreen } =
     useFullscreen(containerRef);
-  const watchLandscapeMode = useWatchLandscapeMode();
+  const watchLandscapeMode = useWatchLandscapeMode(isFullscreen);
   const {
     videoRef,
     volume,
@@ -129,6 +129,7 @@ export default function WatchPageContent({
   const {
     showControls,
     revealControls,
+    toggleControls,
     handleMouseMove,
     handleMouseLeave,
     handleControlsPointerEnter,
@@ -137,12 +138,14 @@ export default function WatchPageContent({
   const watchTargetKey = `${contentType}|${contentId}|${seasonId ?? ""}|${episodeId ?? ""}`;
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset quality selection when target changes
     setQualitySelection(PLAYBACK_QUALITY_AUTO);
   }, [watchTargetKey]);
 
   useEffect(() => {
     const subtitles = playbackData?.subtitles;
     if (!subtitles) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync default subtitle track when playback metadata loads
       setSubtitleTrackId(null);
       return;
     }
@@ -152,6 +155,7 @@ export default function WatchPageContent({
   useEffect(() => {
     const tracks = playbackData?.audio?.tracks ?? [];
     if (tracks.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync default audio track when playback metadata loads
       setAudioTrackId(null);
       return;
     }
@@ -166,7 +170,7 @@ export default function WatchPageContent({
     if (!(target instanceof HTMLElement)) return false;
     return Boolean(
       target.closest(
-        "button, input, a, [role='button'], [data-progress-track], [data-watch-settings], [data-watch-audio-subtitles]",
+        "button, input, a, [role='button'], [data-progress-track], [data-progress-hit-area], [data-watch-settings], [data-watch-audio-subtitles]",
       ),
     );
   };
@@ -177,29 +181,119 @@ export default function WatchPageContent({
   }, []);
 
   const suppressVideoClickUntilRef = useRef(0);
-
-  const handleVideoClick = useCallback(() => {
-    if (Date.now() < suppressVideoClickUntilRef.current) return;
-    revealControls();
-    if (prefersTouchPlayback() && isPlaying) {
-      return;
-    }
-    handlePlayPause();
-  }, [revealControls, prefersTouchPlayback, isPlaying, handlePlayPause]);
-
+  const lastTouchInteractionAtRef = useRef(0);
+  const pendingDesktopClickTimerRef = useRef<
+    ReturnType<typeof setTimeout> | undefined
+  >(undefined);
+  const lastMouseClickRef = useRef<{ at: number; zone: WatchDoubleTapZone }>({
+    at: 0,
+    zone: "center",
+  });
   const lastTouchTapRef = useRef<{
     at: number;
     zone: WatchDoubleTapZone;
   }>({ at: 0, zone: "center" });
+  const seekBySecondsWithClockRef = useRef<(seconds: number) => void>(() => {});
+
+  const clearPendingDesktopClick = useCallback(() => {
+    if (pendingDesktopClickTimerRef.current !== undefined) {
+      clearTimeout(pendingDesktopClickTimerRef.current);
+      pendingDesktopClickTimerRef.current = undefined;
+    }
+  }, []);
+
+  useEffect(() => () => clearPendingDesktopClick(), [clearPendingDesktopClick]);
+
+  const isRecentTouchInteraction = useCallback(() => {
+    return Date.now() - lastTouchInteractionAtRef.current < 1000;
+  }, []);
+
+  const triggerDoubleTapZoneSeek = useCallback(
+    (zone: WatchDoubleTapZone): boolean => {
+      const delta = watchDoubleTapSeekDelta(zone);
+      if (delta === null) return false;
+      seekBySecondsWithClockRef.current(delta);
+      triggerFeedback(delta < 0 ? "backward" : "forward");
+      revealControls();
+      return true;
+    },
+    [triggerFeedback, revealControls],
+  );
+
+  const handleVideoClick = useCallback(
+    (event?: React.MouseEvent<HTMLVideoElement>) => {
+      if (Date.now() < suppressVideoClickUntilRef.current) return;
+      if (prefersTouchPlayback() || isRecentTouchInteraction()) {
+        if (isPlaying) {
+          toggleControls();
+          return;
+        }
+        revealControls();
+        handlePlayPause();
+        return;
+      }
+
+      const root = containerRef.current;
+      const zone =
+        event && root
+          ? resolveWatchPlayerZone(
+              event.clientX,
+              event.clientY,
+              root.getBoundingClientRect(),
+              watchLandscapeMode,
+            )
+          : "center";
+
+      if (zone === "center") {
+        clearPendingDesktopClick();
+        lastMouseClickRef.current = { at: 0, zone: "center" };
+        revealControls();
+        handlePlayPause();
+        return;
+      }
+
+      const now = Date.now();
+      const last = lastMouseClickRef.current;
+      if (isWatchDoubleTapSeekPair(last.at, last.zone, now, zone)) {
+        clearPendingDesktopClick();
+        lastMouseClickRef.current = { at: 0, zone: "center" };
+        triggerDoubleTapZoneSeek(zone);
+        return;
+      }
+
+      lastMouseClickRef.current = { at: now, zone };
+      clearPendingDesktopClick();
+      pendingDesktopClickTimerRef.current = setTimeout(() => {
+        pendingDesktopClickTimerRef.current = undefined;
+        revealControls();
+        handlePlayPause();
+      }, VIDEO_CONTROLS.DOUBLE_TAP_MAX_INTERVAL_MS);
+    },
+    [
+      prefersTouchPlayback,
+      isRecentTouchInteraction,
+      isPlaying,
+      toggleControls,
+      revealControls,
+      handlePlayPause,
+      watchLandscapeMode,
+      clearPendingDesktopClick,
+      triggerDoubleTapZoneSeek,
+    ],
+  );
 
   const isDoubleTapSeekDevice = useCallback(() => {
     return isWatchLandscapeViewport() || prefersTouchPlayback();
   }, [prefersTouchPlayback]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (isWatchControlTarget(e.target)) return;
+    const now = Date.now();
+    lastTouchInteractionAtRef.current = now;
 
-    revealControls();
+    if (isWatchControlTarget(e.target)) {
+      revealControls();
+      return;
+    }
 
     if (!isDoubleTapSeekDevice()) return;
 
@@ -207,18 +301,16 @@ export default function WatchPageContent({
     const root = containerRef.current;
     if (!touch || !root) return;
 
-    const rect = root.getBoundingClientRect();
-    const relativeX = touch.clientX - rect.left;
-    const zone = resolveWatchDoubleTapZone(relativeX, rect.width);
-    // eslint-disable-next-line react-hooks/purity -- event handler timestamp, not render computation
-    const now = Date.now();
+    const zone = resolveWatchPlayerZone(
+      touch.clientX,
+      touch.clientY,
+      root.getBoundingClientRect(),
+      watchLandscapeMode,
+    );
     const last = lastTouchTapRef.current;
 
     if (isWatchDoubleTapSeekPair(last.at, last.zone, now, zone)) {
-      const delta = watchDoubleTapSeekDelta(zone);
-      if (delta !== null) {
-        handleSeekBySecondsWithClock(delta);
-        triggerFeedback(delta < 0 ? "backward" : "forward");
+      if (triggerDoubleTapZoneSeek(zone)) {
         suppressVideoClickUntilRef.current =
           now + VIDEO_CONTROLS.DOUBLE_TAP_MAX_INTERVAL_MS + 100;
         lastTouchTapRef.current = { at: 0, zone: "center" };
@@ -231,9 +323,35 @@ export default function WatchPageContent({
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse") return;
-    if (isWatchControlTarget(e.target)) return;
-    revealControls();
+    lastTouchInteractionAtRef.current = Date.now();
   };
+
+  const handleContainerMouseMove = useCallback(() => {
+    if (isRecentTouchInteraction()) return;
+    handleMouseMove();
+  }, [isRecentTouchInteraction, handleMouseMove]);
+
+  const handleContainerControlsEnter = useCallback(() => {
+    if (isRecentTouchInteraction() || prefersTouchPlayback()) {
+      revealControls();
+      return;
+    }
+    handleControlsPointerEnter();
+  }, [
+    isRecentTouchInteraction,
+    prefersTouchPlayback,
+    revealControls,
+    handleControlsPointerEnter,
+  ]);
+
+  const handleContainerControlsLeave = useCallback(() => {
+    if (isRecentTouchInteraction() || prefersTouchPlayback()) return;
+    handleControlsPointerLeave();
+  }, [
+    isRecentTouchInteraction,
+    prefersTouchPlayback,
+    handleControlsPointerLeave,
+  ]);
 
   useEffect(() => {
     logPlaybackAnalytics("session_start", analyticsContext, {
@@ -248,11 +366,13 @@ export default function WatchPageContent({
     watchTargetInitializedRef.current = watchTargetKey;
     resetPlayerState();
     playbackClock.reset();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset playback flags when watch target changes
     setIsPlaying(false);
     setIsBuffering(false);
   }, [watchTargetKey, resetPlayerState, playbackClock]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset quality selection when content changes
     setQualitySelection(PLAYBACK_QUALITY_AUTO);
   }, [contentId, contentType]);
 
@@ -353,6 +473,10 @@ export default function WatchPageContent({
     [handleSeekBySeconds, playbackClock, syncBufferedRange, videoRef],
   );
 
+  useEffect(() => {
+    seekBySecondsWithClockRef.current = handleSeekBySecondsWithClock;
+  }, [handleSeekBySecondsWithClock]);
+
   const handleBack = () => {
     const safeSource = sanitizeInternalRedirectPath(sourcePath);
     if (safeSource) {
@@ -420,10 +544,10 @@ export default function WatchPageContent({
   return (
     <div
       ref={containerRef}
-      className={`fixed inset-0 z-[9999] bg-black ${watchLandscapeMode ? "force-landscape" : ""}`}
-      onMouseMove={handleMouseMove}
+      className={`fixed inset-0 z-[9999] bg-black touch-manipulation ${watchLandscapeMode ? "force-landscape" : ""}`}
+      onMouseMove={handleContainerMouseMove}
       onMouseLeave={handleMouseLeave}
-      onFocus={handleMouseMove}
+      onFocus={handleContainerMouseMove}
       onBlur={handleMouseLeave}
       onTouchStart={handleTouchStart}
       onPointerUp={handlePointerUp}
@@ -526,8 +650,8 @@ export default function WatchPageContent({
           onToggleMute={toggleMute}
           onToggleFullscreen={toggleFullscreen}
           onTriggerFeedback={triggerFeedback}
-          onPointerEnterControls={handleControlsPointerEnter}
-          onPointerLeaveControls={handleControlsPointerLeave}
+          onPointerEnterControls={handleContainerControlsEnter}
+          onPointerLeaveControls={handleContainerControlsLeave}
         />
       )}
 

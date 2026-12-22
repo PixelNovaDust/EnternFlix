@@ -2,7 +2,7 @@ export const VIDEO_CONTROLS = {
   SEEK_FORWARD: 10,
   SEEK_BACKWARD: 10,
   /** Double-tap seek on touch devices (left/right edge zones of the player). */
-  DOUBLE_TAP_SEEK_SECONDS: 5,
+  DOUBLE_TAP_SEEK_SECONDS: 10,
   DOUBLE_TAP_MAX_INTERVAL_MS: 300,
   DOUBLE_TAP_EDGE_ZONE_FRACTION: 0.25,
   VOLUME_STEP: 0.1,

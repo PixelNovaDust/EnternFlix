@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback, RefObject } from "react";
-import { lockWatchLandscapeOrientation } from "@/utils/watchLandscape";
+import {
+  lockWatchLandscapeOrientation,
+  unlockWatchLandscapeOrientation,
+} from "@/utils/watchLandscape";
 
 export function useFullscreen(containerRef: RefObject<HTMLElement | null>) {
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -10,12 +13,15 @@ export function useFullscreen(containerRef: RefObject<HTMLElement | null>) {
       setIsFullscreen(inFullscreen);
       if (inFullscreen) {
         void lockWatchLandscapeOrientation();
+      } else {
+        unlockWatchLandscapeOrientation();
       }
     };
 
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     return () => {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      unlockWatchLandscapeOrientation();
     };
   }, []);
 
